@@ -1,0 +1,44 @@
+{% extends "layouts/auth.html" %}
+{% block auth_content %}
+<!-- Initial setup header -->
+<div class="mb-5">
+  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-uos-blue/10 text-uos-blue mb-3">
+    Initial Setup
+  </span>
+  <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Create Administrator Account</h2>
+  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+    Credentials are stored locally in SQLite with bcrypt hashing.
+  </p>
+</div>
+
+<!-- Error message -->
+{% if error %}
+<div class="mb-4 px-3.5 py-2.5 rounded-lg bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-xs text-red-700 dark:text-red-300">
+  {{ error }}
+</div>
+{% endif %}
+
+<!-- Administrator account creation form -->
+<form method="POST" action="/setup" class="space-y-4">
+  <div>
+    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Username</label>
+    <input type="text" name="username" value="{% if form_user %}{{ form_user }}{% else %}admin{% endif %}" required autofocus
+           class="w-full px-3.5 py-2.5 rounded-lg text-sm bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-uos-blue focus:border-uos-blue">
+  </div>
+  <div>
+    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Password (min. 6 characters)</label>
+    <input type="password" name="password" required minlength="6"
+           class="w-full px-3.5 py-2.5 rounded-lg text-sm bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-uos-blue focus:border-uos-blue">
+  </div>
+  <div>
+    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Controller Inform URL (optional)</label>
+    <input type="text" name="inform_url" value="{{ inform_url }}" placeholder="http://192.168.1.10:8080/inform"
+           class="w-full px-3.5 py-2.5 rounded-lg text-sm font-mono bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-uos-blue focus:border-uos-blue">
+    <p class="text-[11px] text-slate-400 mt-1">LAN address reachable by your Flex 2.5G switches.</p>
+  </div>
+  <button type="submit"
+          class="w-full py-2.5 px-4 rounded-lg bg-uos-blue hover:bg-uos-blue-hover text-white text-sm font-semibold shadow-sm shadow-uos-blue/25 transition-colors cursor-pointer">
+    Complete Setup &amp; Sign In
+  </button>
+</form>
+{% endblock %}

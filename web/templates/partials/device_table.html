@@ -1,0 +1,145 @@
+<!-- Switch list table with quick actions -->
+<div class="bg-white dark:bg-uos-dark-surface rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden">
+  <div class="overflow-x-auto">
+    <table class="w-full text-left border-collapse">
+      <thead>
+        <tr class="border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <th class="py-3 px-4">Device</th>
+          <th class="py-3 px-4">Status</th>
+          <th class="py-3 px-4">IP / MAC</th>
+          <th class="py-3 px-4">Model</th>
+          <th class="py-3 px-4">Ports &amp; PoE</th>
+          <th class="py-3 px-4">Uptime</th>
+          <th class="py-3 px-4 text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
+        {% if not devices %}
+        <tr>
+          <td colspan="7" class="py-12 text-center text-slate-400">
+            No switches found. Run an L2 scan or import a switch from Settings.
+          </td>
+        </tr>
+        {% else %}
+        {% for dev in devices %}
+        <tr data-device-row
+            data-model="{{ dev.model }}"
+            data-search="{{ dev.name | lower }} {{ dev.ip | lower }} {{ dev.mac | lower }} {{ dev.model | lower }}"
+            class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+          <td class="py-3.5 px-4">
+            <div class="flex items-center gap-3">
+              <span class="w-2 h-7 rounded-full {% if dev.locating %}uos-led-locate{% elif dev.state == "connected" %}uos-led-online{% elif dev.state == "pending" %}uos-led-pending{% else %}bg-slate-300 dark:bg-slate-700{% endif %}"></span>
+              <div>
+                <a href="/devices/{{ dev.mac }}" class="font-semibold text-slate-900 dark:text-white hover:text-uos-blue">{{ dev.name }}</a>
+                <div class="text-[11px] text-slate-400">
+                  {% if dev.version %}v{{ dev.version }}{% else %}Firmware --{% endif %}
+                </div>
+              </div>
+            </div>
+          </td>
+          <td class="py-3.5 px-4">
+            <!-- Device connection status badge -->
+            {% if dev.state == "connected" %}
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Online
+            </span>
+            {% elif dev.state == "provisioning" %}
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-500/10 text-uos-blue">
+              <span class="w-1.5 h-1.5 rounded-full bg-uos-blue animate-ping"></span> Provisioning
+            </span>
+            {% elif dev.state == "adopting" %}
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-500/10 text-uos-blue">
+              <span class="w-1.5 h-1.5 rounded-full bg-uos-blue animate-pulse"></span> Adopting...
+            </span>
+            {% elif dev.state == "pending" %}
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-400">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Ready to Adopt
+            </span>
+            {% elif dev.state == "discovered" %}
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-purple-500/10 text-purple-700 dark:text-purple-400">
+              <span class="w-1.5 h-1.5 rounded-full bg-purple-500"></span> L2 Discovered
+            </span>
+            {% else %}
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-500/10 text-slate-600 dark:text-slate-400">
+              <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> Offline
+            </span>
+            {% endif %}
+          </td>
+          <td class="py-3.5 px-4 font-mono">
+            <div class="text-slate-800 dark:text-slate-200">{% if dev.ip %}{{ dev.ip }}{% else %}--{% endif %}</div>
+            <div class="text-[11px] text-slate-400">{{ dev.mac }}</div>
+          </td>
+          <td class="py-3.5 px-4">
+            <span class="font-medium text-slate-700 dark:text-slate-200">{{ dev.display_model }}</span>
+            <div class="text-[11px] text-slate-400">{{ dev.model }}</div>
+          </td>
+          <td class="py-3.5 px-4">
+            <div class="flex items-center gap-1 mb-1">
+              {% for port in dev.ports %}
+              <span title="P{{ port.port_idx }} {{ port.speed_badge }}"
+                    class="w-2.5 h-2.5 rounded-[3px]
+                           {% if not port.enabled %}bg-slate-300 dark:bg-slate-700
+                           {% elif not port.link_up %}bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-600
+                           {% elif port.link_speed_mbps >= 10000 %}bg-cyan-500
+                           {% elif port.link_speed_mbps >= 2500 %}bg-emerald-500
+                           {% elif port.link_speed_mbps >= 1000 %}bg-green-500
+                           {% else %}bg-amber-500{% endif %}"></span>
+              {% endfor %}
+            </div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400">
+              {{ dev.active_ports_count }}/{{ dev.ports | length }} active
+              {% if dev.poe_budget_w > 0 %}· <span class="text-amber-600 dark:text-amber-400">{{ dev.poe_draw_w | f1 }}W</span>{% endif %}
+            </div>
+          </td>
+          <td class="py-3.5 px-4 text-slate-600 dark:text-slate-300">
+            {% if dev.uptime > 0 %}{{ dev.uptime | format_uptime }}{% else %}--{% endif %}
+          </td>
+          <td class="py-3.5 px-4 text-right">
+            <div class="inline-flex items-center gap-1.5">
+              {% if dev.state == "pending" or dev.state == "discovered" or dev.state == "adopting" %}
+              <button type="button"
+                      hx-post="/devices/{{ dev.mac }}/adopt"
+                      hx-target="#devices-table-wrap"
+                      hx-swap="innerMorph"
+                      class="px-2.5 py-1 rounded-md bg-uos-blue hover:bg-uos-blue-hover text-white font-semibold cursor-pointer">
+                {% if dev.state == "adopting" %}Retry{% else %}Adopt{% endif %}
+              </button>
+              {% endif %}
+              <a href="/devices/{{ dev.mac }}" class="px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-uos-blue hover:text-white text-slate-700 dark:text-slate-200 font-medium transition-colors">
+                Manage
+              </a>
+              <button type="button"
+                      hx-post="/devices/{{ dev.mac }}/locate"
+                      hx-target="#devices-table-wrap"
+                      hx-swap="innerMorph"
+                      title="Blink Locate LED"
+                      class="p-1.5 rounded-md border border-slate-200 dark:border-slate-700 hover:border-uos-blue {% if dev.locating %}text-uos-blue bg-uos-blue/10{% else %}text-slate-500{% endif %} cursor-pointer">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 18v-5.25m0 0a6.01 6.01 0 001.5-.189m-1.5.189a6.01 6.01 0 01-1.5-.189m3.75 7.478a12.06 12.06 0 01-4.5 0m3.75 2.383a14.406 14.406 0 01-3 0M14.25 18v-.192c0-.983.658-1.823 1.508-2.316a7.5 7.5 0 10-7.517 0c.85.493 1.509 1.333 1.509 2.316V18"/>
+                </svg>
+              </button>
+              <button type="button"
+                      hx-post="/devices/{{ dev.mac }}/reboot"
+                      hx-confirm="Reboot {{ dev.name }}?"
+                      hx-target="#devices-table-wrap"
+                      hx-swap="innerMorph"
+                      title="Reboot switch"
+                      class="p-1.5 rounded-md border border-slate-200 dark:border-slate-700 hover:border-amber-500 text-slate-500 hover:text-amber-500 cursor-pointer">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/>
+                </svg>
+              </button>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+        <tr data-filter-empty hidden>
+          <td colspan="7" class="py-10 text-center text-slate-400">
+            No switches match the selected filter.
+          </td>
+        </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>

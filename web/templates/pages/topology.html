@@ -1,0 +1,145 @@
+{% extends "layouts/base.html" %}
+{% block content %}
+<div x-data="{
+       scale: 1.5, tx: 0, ty: 0, dragging: false, startX: 0, startY: 0, rafId: 0, userAdjusted: false,
+       query: '', typeFilter: 'all',
+       computeDefaultScale() {
+         const vp = document.getElementById('topo-viewport');
+         const svg = document.getElementById('topo-svg');
+         if (!vp || !svg) return 1.5;
+         const vbW = parseFloat(svg.dataset.vbW || '0');
+         const vbH = parseFloat(svg.dataset.vbH || '0');
+         const vpW = vp.clientWidth || 960;
+         const vpH = vp.clientHeight || 560;
+         if (vbW <= 0 || vbH <= 0) return 1.5;
+         const fitScale = Math.min(vpW / vbW, vpH / vbH);
+         // Start at a comfortable readable scale even on wide networks
+         return Math.min(3.0, Math.max(1.4, +(0.85 / Math.max(fitScale, 0.15)).toFixed(2)));
+       },
+       initView() {
+         this.scale = this.computeDefaultScale();
+         this.tx = 0;
+         this.ty = 0;
+         this.userAdjusted = false;
+         this.applyTransform();
+       },
+       applyTransform() {
+         const stage = document.getElementById('topo-stage');
+         if (stage) stage.style.transform = `translate3d(${this.tx}px, ${this.ty}px, 0) scale(${this.scale})`;
+         const pct = document.getElementById('topo-zoom-pct');
+         if (pct) pct.textContent = Math.round(this.scale * 100) + '%';
+       },
+       scheduleTransform() {
+         if (this.rafId) return;
+         this.rafId = requestAnimationFrame(() => { this.rafId = 0; this.applyTransform(); });
+       },
+       zoomBy(factor, e) {
+         const prev = this.scale;
+         const next = Math.min(8.0, Math.max(0.35, +(prev * factor).toFixed(3)));
+         if (next === prev) return;
+         this.userAdjusted = true;
+         if (e) {
+           const vp = document.getElementById('topo-viewport');
+           if (vp) {
+             const r = vp.getBoundingClientRect();
+             const cx = e.clientX - r.left - r.width / 2;
+             const cy = e.clientY - r.top - r.height / 2;
+             const ratio = next / prev;
+             this.tx = Math.round(cx - (cx - this.tx) * ratio);
+             this.ty = Math.round(cy - (cy - this.ty) * ratio);
+           }
+         }
+         this.scale = next;
+         this.scheduleTransform();
+       },
+       zoomIn() { this.zoomBy(1.35); },
+       zoomOut() { this.zoomBy(1 / 1.35); },
+       onWheel(e) { this.zoomBy(e.deltaY < 0 ? 1.28 : 1 / 1.28, e); },
+       resetView() { this.initView(); },
+       fitView() { this.scale = 1; this.tx = 0; this.ty = 0; this.userAdjusted = true; this.scheduleTransform(); },
+       onDown(e) { if (e.target.closest('[data-node]')) return; this.dragging = true; this.startX = e.clientX - this.tx; this.startY = e.clientY - this.ty; },
+       onMove(e) { if (!this.dragging) return; this.userAdjusted = true; this.tx = Math.round(e.clientX - this.startX); this.ty = Math.round(e.clientY - this.startY); this.scheduleTransform(); },
+       onUp() { this.dragging = false; }
+     }"
+     x-init="$nextTick(() => initView())"
+     @htmx:after:swap.window="if (!userAdjusted) { initView(); } else { applyTransform(); }"
+     class="space-y-5">
+
+  <!-- Topology controls, zoom, and scan bar -->
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <p class="text-xs text-slate-500 dark:text-slate-400">
+        Automatic hierarchical map (Router → UniFi &amp; Third-Party Switches → Access Points → Wired &amp; Wi-Fi Clients)
+        {% if last_scan_cidr %}· Subnet: <code class="font-mono text-uos-blue">{{ last_scan_cidr }}</code>{% endif %}
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <!-- Graph visibility and VLAN filters -->
+      <div id="topo-filters" class="inline-flex flex-wrap items-center gap-2">
+        <select name="topo_vlan"
+                hx-get="/partials/topology"
+                hx-include="#topo-filters input, #topo-filters select"
+                hx-target="#topology-wrap"
+                hx-swap="innerHTML"
+                title="Filter by VLAN"
+                class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-uos-dark-surface border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
+          <option value="0" {% if not topology or topology.vlan_filter == 0 %}selected{% endif %}>All VLANs</option>
+          {% for v in vlans %}
+          <option value="{{ v.vlan_id }}" {% if topology and topology.vlan_filter == v.vlan_id %}selected{% endif %}>VLAN {{ v.vlan_id }} — {{ v.name }}</option>
+          {% endfor %}
+        </select>
+
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-uos-dark-surface border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+          <input type="checkbox" name="hide_clients" value="1" {% if topology and topology.hide_clients %}checked{% endif %}
+                 hx-get="/partials/topology"
+                 hx-include="#topo-filters input, #topo-filters select"
+                 hx-target="#topology-wrap"
+                 hx-swap="innerHTML"
+                 class="rounded text-uos-blue cursor-pointer">
+          <span>Infrastructure Only</span>
+        </label>
+
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-uos-dark-surface border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+          <input type="checkbox" name="show_offline" value="1" {% if topology and topology.show_offline %}checked{% endif %}
+                 hx-get="/partials/topology"
+                 hx-include="#topo-filters input, #topo-filters select"
+                 hx-target="#topology-wrap"
+                 hx-swap="innerHTML"
+                 class="rounded text-uos-blue cursor-pointer">
+          <span>Show Offline</span>
+        </label>
+      </div>
+
+      <div class="inline-flex rounded-lg bg-white dark:bg-uos-dark-surface border border-slate-200 dark:border-slate-700 p-0.5 text-xs">
+        <button type="button" @click="zoomOut()" class="px-2 py-1 hover:text-uos-blue cursor-pointer" title="Zoom Out">−</button>
+        <button id="topo-zoom-pct" type="button" @click="resetView()" class="px-2 py-1 font-mono text-[11px] text-slate-500 hover:text-uos-blue cursor-pointer" title="Reset to default readable zoom">150%</button>
+        <button type="button" @click="zoomIn()" class="px-2 py-1 hover:text-uos-blue cursor-pointer" title="Zoom In">+</button>
+        <button type="button" @click="fitView()" class="px-2 py-1 border-l border-slate-200 dark:border-slate-700 text-[11px] text-slate-500 hover:text-uos-blue cursor-pointer" title="Fit entire map">Fit</button>
+      </div>
+
+      <button type="button"
+              hx-post="/topology/scan"
+              hx-include="#topo-filters input, #topo-filters select"
+              hx-target="#topology-wrap"
+              hx-swap="innerHTML"
+              hx-indicator="#scan-spinner"
+              class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold bg-uos-blue hover:bg-uos-blue-hover text-white shadow-sm shadow-uos-blue/25 cursor-pointer">
+        <svg id="scan-spinner" class="htmx-indicator w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+        </svg>
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
+        </svg>
+        Scan LAN Now
+      </button>
+    </div>
+  </div>
+
+  <!-- Interactive SVG canvas and inspector drawer -->
+  <div id="topology-wrap">
+    {% include "partials/topology_canvas.html" %}
+  </div>
+</div>
+{% endblock %}

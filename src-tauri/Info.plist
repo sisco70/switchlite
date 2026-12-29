@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Required by macOS 15/26+ for LAN scanning, ARP/SSDP, and UDP :10001 discovery of UniFi switches -->
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>SwitchLite accesses the local network to discover and manage compatible Flex 2.5G switches and map the LAN topology.</string>
+</dict>
+</plist>

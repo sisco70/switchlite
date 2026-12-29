@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en"
+      x-data="{
+        dark: (localStorage.getItem('switchlite-theme') || localStorage.getItem('lite-uos-theme')) === 'dark',
+        toggleTheme() {
+          this.dark = !this.dark;
+          localStorage.setItem('switchlite-theme', this.dark ? 'dark' : 'light');
+          document.documentElement.classList.toggle('dark', this.dark);
+        }
+      }"
+      x-init="document.documentElement.classList.toggle('dark', dark)">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ title }} — SwitchLite</title>
+  <link rel="stylesheet" href="/static/css/app.css?v={{ app_version }}">
+  <script src="/static/vendor/htmx.min.js" defer></script>
+  <script src="/static/vendor/alpine.min.js" defer></script>
+  <script>
+    // Apply saved dark theme immediately
+    if ((localStorage.getItem('switchlite-theme') || localStorage.getItem('lite-uos-theme')) === 'dark') {
+      document.documentElement.classList.add('dark');
+    }
+  </script>
+</head>
+<body class="bg-uos-canvas text-slate-900 dark:bg-uos-dark dark:text-slate-100 min-h-screen antialiased selection:bg-uos-blue/20 selection:text-uos-blue">
+
+  <!-- Toast notifications (populated via HTMX 4 <hx-partial>) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- Floating help popover (triggered by .uos-help-btn buttons via event delegation) -->
+  <div id="uos-popover"
+       role="tooltip"
+       class="fixed z-[60] hidden max-w-[290px] w-max rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-uos-dark-elevated shadow-xl shadow-slate-900/15 dark:shadow-black/50 p-3 text-left text-xs leading-relaxed">
+    <div id="uos-popover-title" class="font-semibold text-slate-900 dark:text-white mb-1"></div>
+    <p id="uos-popover-body" class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed"></p>
+    <p id="uos-popover-tip" class="hidden mt-1.5 pt-1.5 border-t border-slate-100 dark:border-slate-700/80 text-[10.5px] text-uos-blue dark:text-blue-400 font-medium"></p>
+  </div>
+
+  <div class="flex min-h-screen">
+    <!-- Navigation sidebar -->
+    <aside class="w-16 lg:w-56 shrink-0 bg-white dark:bg-uos-dark-surface border-r border-slate-200/80 dark:border-slate-800 flex flex-col justify-between sticky top-0 h-screen z-30">
+      <div>
+        <!-- Brand header -->
+        <a href="/" class="h-14 px-3 lg:px-4 flex items-center gap-3 border-b border-slate-200/80 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+          <div class="w-9 h-9 rounded-xl bg-uos-blue text-white flex items-center justify-center shadow-sm shadow-uos-blue/30 shrink-0">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01"/>
+            </svg>
+          </div>
+          <div class="hidden lg:block leading-tight overflow-hidden">
+            <div class="flex items-center gap-1.5">
+              <span class="font-semibold text-sm tracking-tight text-slate-900 dark:text-white truncate">SwitchLite</span>
+              <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-mono font-semibold text-slate-500 dark:text-slate-400">{{ app_version }}</span>
+            </div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">{{ settings.site_name }} · Flex 2.5G</div>
+          </div>
+        </a>
+
+        <!-- Navigation menu -->
+        <nav class="p-2 lg:p-3 space-y-1">
+          <a href="/"
+             class="group flex items-center gap-3 px-2.5 lg:px-3 py-2.5 rounded-lg text-sm font-medium transition-all {% if nav == "dashboard" %}bg-uos-blue/10 text-uos-blue dark:bg-uos-blue/20 dark:text-blue-400{% else %}text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white{% endif %}">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z"/>
+            </svg>
+            <span class="hidden lg:inline">Dashboard</span>
+          </a>
+
+          <a href="/devices"
+             class="group flex items-center gap-3 px-2.5 lg:px-3 py-2.5 rounded-lg text-sm font-medium transition-all {% if nav == "devices" %}bg-uos-blue/10 text-uos-blue dark:bg-uos-blue/20 dark:text-blue-400{% else %}text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white{% endif %}">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-2.25-1.313M21 7.5v2.25m0-2.25l-2.25 1.313M3 7.5l2.25-1.313M3 7.5l2.25 1.313M3 7.5v2.25m9 3l2.25-1.313M12 12.75l-2.25-1.313M12 12.75V15m0 6.75l2.25-1.313M12 21.75V19.5m0 2.25l-2.25-1.313m0-16.875L12 2.25l2.25 1.313M21 14.25v2.25l-2.25 1.313m-13.5 0L3 16.5v-2.25"/>
+            </svg>
+            <span class="hidden lg:inline">UniFi Devices</span>
+          </a>
+
+          <a href="/networks"
+             class="group flex items-center gap-3 px-2.5 lg:px-3 py-2.5 rounded-lg text-sm font-medium transition-all {% if nav == "networks" %}bg-uos-blue/10 text-uos-blue dark:bg-uos-blue/20 dark:text-blue-400{% else %}text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white{% endif %}">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 017.843 4.582M12 3a8.997 8.997 0 00-7.843 4.582m15.686 0A11.953 11.953 0 0112 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0121 12c0 .778-.099 1.533-.284 2.253"/>
+            </svg>
+            <span class="hidden lg:inline">Networks &amp; VLANs</span>
+          </a>
+
+          <a href="/topology"
+             class="group flex items-center gap-3 px-2.5 lg:px-3 py-2.5 rounded-lg text-sm font-medium transition-all {% if nav == "topology" %}bg-uos-blue/10 text-uos-blue dark:bg-uos-blue/20 dark:text-blue-400{% else %}text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white{% endif %}">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5"/>
+            </svg>
+            <span class="hidden lg:inline">Network Topology</span>
+          </a>
+
+          <a href="/firmware"
+             class="group flex items-center gap-3 px-2.5 lg:px-3 py-2.5 rounded-lg text-sm font-medium transition-all {% if nav == "firmware" %}bg-uos-blue/10 text-uos-blue dark:bg-uos-blue/20 dark:text-blue-400{% else %}text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white{% endif %}">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
+            </svg>
+            <span class="hidden lg:inline">Firmware</span>
+          </a>
+
+          <a href="/inspector"
+             class="group flex items-center gap-3 px-2.5 lg:px-3 py-2.5 rounded-lg text-sm font-medium transition-all {% if nav == "inspector" %}bg-uos-blue/10 text-uos-blue dark:bg-uos-blue/20 dark:text-blue-400{% else %}text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white{% endif %}">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 7.5l3 2.25-3 2.25m4.5 0h3m-9 8.25h13.5A2.25 2.25 0 0021 18V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v12a2.25 2.25 0 002.25 2.25z"/>
+            </svg>
+            <span class="hidden lg:inline">Inform Inspector</span>
+            {% if settings.proxy_enabled %}
+            <span class="hidden lg:inline ml-auto px-1.5 py-0.5 text-[10px] font-semibold uppercase rounded bg-amber-500/15 text-amber-600 dark:text-amber-400">Proxy</span>
+            {% endif %}
+          </a>
+
+          <a href="/settings"
+             class="group flex items-center gap-3 px-2.5 lg:px-3 py-2.5 rounded-lg text-sm font-medium transition-all {% if nav == "settings" %}bg-uos-blue/10 text-uos-blue dark:bg-uos-blue/20 dark:text-blue-400{% else %}text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white{% endif %}">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+            </svg>
+            <span class="hidden lg:inline">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Bottom controls: theme and user -->
+      <div class="p-2 lg:p-3 border-t border-slate-200/80 dark:border-slate-800 space-y-2">
+        <button type="button" @click="toggleTheme()"
+                class="w-full flex items-center justify-center lg:justify-start gap-3 px-2.5 lg:px-3 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors cursor-pointer">
+          <svg x-show="!dark" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z"/>
+          </svg>
+          <svg x-show="dark" x-cloak class="w-4 h-4 shrink-0 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z"/>
+          </svg>
+          <span class="hidden lg:inline" x-text="dark ? 'Light Theme' : 'Dark Theme'"></span>
+        </button>
+
+        {% if username %}
+        <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800/50">
+          <div class="flex items-center gap-2 min-w-0">
+            <div class="w-7 h-7 rounded-full bg-uos-blue/15 text-uos-blue font-semibold text-xs flex items-center justify-center shrink-0 uppercase">
+              {{ username[:1] }}
+            </div>
+            <span class="hidden lg:inline text-xs font-medium truncate text-slate-700 dark:text-slate-300">{{ username }}</span>
+          </div>
+          <form method="POST" action="/logout" class="hidden lg:block">
+            <button type="submit" title="Sign Out" class="text-slate-400 hover:text-red-500 transition-colors cursor-pointer p-1">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9"/>
+              </svg>
+            </button>
+          </form>
+        </div>
+        {% endif %}
+      </div>
+    </aside>
+
+    <!-- Main workspace -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top bar -->
+      <header class="h-14 bg-white/90 dark:bg-uos-dark-surface/90 backdrop-blur border-b border-slate-200/80 dark:border-slate-800 px-5 lg:px-8 flex items-center justify-between sticky top-0 z-20">
+        <div class="flex items-center gap-3 min-w-0">
+          <h1 class="text-base font-semibold tracking-tight text-slate-900 dark:text-white truncate">{{ title }}</h1>
+          {% if subtitle %}
+          <span class="hidden sm:inline text-xs text-slate-400 dark:text-slate-500">/</span>
+          <span class="hidden sm:inline text-xs text-slate-500 dark:text-slate-400 truncate">{{ subtitle }}</span>
+          {% endif %}
+        </div>
+
+        <div class="flex items-center gap-3">
+          <!-- Inform server status badge -->
+          <a href="/inspector" class="hidden md:flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-medium border {% if settings.proxy_enabled %}bg-amber-50 border-amber-200 text-amber-700 dark:bg-amber-500/10 dark:border-amber-500/30 dark:text-amber-300{% else %}bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-500/10 dark:border-emerald-500/30 dark:text-emerald-300{% endif %}">
+            <span class="w-1.5 h-1.5 rounded-full {% if settings.proxy_enabled %}bg-amber-500{% else %}bg-emerald-500 animate-pulse{% endif %}"></span>
+            {% if settings.proxy_enabled %}Inform Proxy{% else %}Inform {{ inform_addr }}{% endif %}
+          </a>
+        </div>
+      </header>
+
+      <!-- Page content -->
+      <main class="flex-1 p-5 lg:p-8 max-w-[1600px] w-full mx-auto">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+  <!-- Global popover engine compatible with dynamic HTMX swaps -->
+  <script>
+    (function () {
+      const pop = document.getElementById('uos-popover');
+      const titleEl = document.getElementById('uos-popover-title');
+      const bodyEl = document.getElementById('uos-popover-body');
+      const tipEl = document.getElementById('uos-popover-tip');
+      if (!pop) return;
+
+      let activeBtn = null;
+      let pinned = false;
+      let hideTimer = null;
+
+      function positionPopover(btn) {
+        const rect = btn.getBoundingClientRect();
+        const pad = 12;
+        pop.classList.remove('hidden');
+        const pw = pop.offsetWidth;
+        const ph = pop.offsetHeight;
+
+        let left = rect.left + rect.width / 2 - pw / 2;
+        left = Math.max(pad, Math.min(left, window.innerWidth - pw - pad));
+
+        let top = rect.top - ph - 8;
+        if (top < pad) {
+          top = Math.min(rect.bottom + 8, window.innerHeight - ph - pad);
+        }
+        pop.style.left = Math.round(left) + 'px';
+        pop.style.top = Math.round(top) + 'px';
+      }
+
+      function showPopover(btn, pin) {
+        clearTimeout(hideTimer);
+        if (activeBtn && activeBtn !== btn) {
+          activeBtn.setAttribute('aria-expanded', 'false');
+        }
+        activeBtn = btn;
+        pinned = !!pin;
+        btn.setAttribute('aria-expanded', 'true');
+        titleEl.textContent = btn.dataset.helpTitle || '';
+        bodyEl.textContent = btn.dataset.help || '';
+        const tip = btn.dataset.helpTip || '';
+        if (tip) {
+          tipEl.textContent = tip;
+          tipEl.classList.remove('hidden');
+        } else {
+          tipEl.textContent = '';
+          tipEl.classList.add('hidden');
+        }
+        positionPopover(btn);
+      }
+
+      function hidePopover() {
+        clearTimeout(hideTimer);
+        if (activeBtn) {
+          activeBtn.setAttribute('aria-expanded', 'false');
+          activeBtn = null;
+        }
+        pinned = false;
+        pop.classList.add('hidden');
+      }
+
+      document.addEventListener('click', function (e) {
+        const btn = e.target.closest('.uos-help-btn');
+        if (btn) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (activeBtn === btn && pinned) {
+            hidePopover();
+          } else {
+            showPopover(btn, true);
+          }
+          return;
+        }
+        if (activeBtn && !pop.contains(e.target)) {
+          hidePopover();
+        }
+      });
+
+      document.addEventListener('mouseover', function (e) {
+        const btn = e.target.closest('.uos-help-btn');
+        if (btn && !pinned) {
+          showPopover(btn, false);
+        }
+      });
+
+      document.addEventListener('mouseout', function (e) {
+        const btn = e.target.closest('.uos-help-btn');
+        if (btn && !pinned && (!e.relatedTarget || !pop.contains(e.relatedTarget))) {
+          hideTimer = setTimeout(hidePopover, 160);
+        }
+      });
+
+      pop.addEventListener('mouseenter', function () {
+        clearTimeout(hideTimer);
+      });
+      pop.addEventListener('mouseleave', function () {
+        if (!pinned) {
+          hideTimer = setTimeout(hidePopover, 140);
+        }
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && activeBtn) {
+          hidePopover();
+        }
+      });
+      window.addEventListener('scroll', function () { if (activeBtn) hidePopover(); }, true);
+      window.addEventListener('resize', function () { if (activeBtn) hidePopover(); });
+    })();
+  </script>
+</body>
+</html>

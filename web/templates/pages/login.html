@@ -1,0 +1,33 @@
+{% extends "layouts/auth.html" %}
+{% block auth_content %}
+<!-- Login header -->
+<div class="mb-5">
+  <h2 class="text-lg font-semibold text-slate-900 dark:text-white">Sign in to SwitchLite</h2>
+  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Enter your local administrator credentials.</p>
+</div>
+
+<!-- Error message -->
+{% if error %}
+<div class="mb-4 px-3.5 py-2.5 rounded-lg bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-xs text-red-700 dark:text-red-300">
+  {{ error }}
+</div>
+{% endif %}
+
+<!-- Login credentials form -->
+<form method="POST" action="/login" class="space-y-4">
+  <div>
+    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Username</label>
+    <input type="text" name="username" value="{{ form_user }}" required autofocus
+           class="w-full px-3.5 py-2.5 rounded-lg text-sm bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-uos-blue focus:border-uos-blue">
+  </div>
+  <div>
+    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">Password</label>
+    <input type="password" name="password" required
+           class="w-full px-3.5 py-2.5 rounded-lg text-sm bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-uos-blue focus:border-uos-blue">
+  </div>
+  <button type="submit"
+          class="w-full py-2.5 px-4 rounded-lg bg-uos-blue hover:bg-uos-blue-hover text-white text-sm font-semibold shadow-sm shadow-uos-blue/25 transition-colors cursor-pointer">
+    Sign In
+  </button>
+</form>
+{% endblock %}

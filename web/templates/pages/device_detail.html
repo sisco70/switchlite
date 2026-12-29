@@ -1,0 +1,337 @@
+{% extends "layouts/base.html" %}
+{% block content %}
+<div x-data="{ tab: 'ports', selectedPort: {{ selected_port }}, ipMode: '{% if device.ip_mode %}{{ device.ip_mode }}{% else %}dhcp{% endif %}' }" class="space-y-6">
+  <!-- Device header and quick actions -->
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <a href="/devices" class="p-2 rounded-lg bg-white dark:bg-uos-dark-surface border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-uos-blue transition-colors">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18"/>
+        </svg>
+      </a>
+      <div>
+        <div class="flex items-center gap-2.5">
+          <h2 class="text-lg font-bold tracking-tight text-slate-900 dark:text-white">{{ device.name }}</h2>
+          <!-- Device connection status badge -->
+          {% if device.state == "connected" %}
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Online
+          </span>
+          {% elif device.state == "provisioning" %}
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-500/10 text-uos-blue">
+            <span class="w-1.5 h-1.5 rounded-full bg-uos-blue animate-ping"></span> Provisioning
+          </span>
+          {% elif device.state == "adopting" %}
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-500/10 text-uos-blue">
+            <span class="w-1.5 h-1.5 rounded-full bg-uos-blue animate-pulse"></span> Adopting...
+          </span>
+          {% elif device.state == "pending" %}
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-400">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Pending Adoption
+          </span>
+          {% elif device.state == "discovered" %}
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-purple-500/10 text-purple-700 dark:text-purple-400">
+            <span class="w-1.5 h-1.5 rounded-full bg-purple-500"></span> L2 Discovered
+          </span>
+          {% else %}
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-500/10 text-slate-600 dark:text-slate-400">
+            <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> Offline
+          </span>
+          {% endif %}
+        </div>
+        <div class="text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5">
+          {{ device.display_model }} ({{ spec.platform }}) · {{ device.ip }} · {{ device.mac }}
+        </div>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      {% if device.state == "pending" or device.state == "discovered" or device.state == "adopting" %}
+      <button type="button"
+              hx-post="/devices/{{ device.mac }}/adopt?view=faceplate"
+              hx-target="#device-faceplate-wrap"
+              hx-swap="innerMorph"
+              class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-uos-blue hover:bg-uos-blue-hover text-white shadow-sm shadow-uos-blue/25 cursor-pointer">
+        {% if device.state == "adopting" %}Retry Adoption (SSH set-inform){% else %}Adopt Switch{% endif %}
+      </button>
+      {% endif %}
+      <button id="locate-btn" type="button"
+              hx-post="/devices/{{ device.mac }}/locate?view=faceplate"
+              hx-target="#device-faceplate-wrap"
+              hx-swap="innerMorph"
+              class="px-3 py-2 rounded-lg text-xs font-medium border transition-colors cursor-pointer {% if device.locating %}bg-uos-blue text-white border-uos-blue hover:bg-uos-blue-hover{% else %}bg-white dark:bg-uos-dark-surface border-slate-200 dark:border-slate-700 hover:border-uos-blue text-slate-700 dark:text-slate-200{% endif %}">
+        {% if device.locating %}Stop Locate LED{% else %}Locate LED{% endif %}
+      </button>
+      <button type="button"
+              hx-post="/devices/{{ device.mac }}/clear-counters"
+              hx-target="#device-faceplate-wrap"
+              hx-swap="innerMorph"
+              class="px-3 py-2 rounded-lg text-xs font-medium bg-white dark:bg-uos-dark-surface border border-slate-200 dark:border-slate-700 hover:border-uos-blue text-slate-700 dark:text-slate-200 cursor-pointer">
+        Clear Counters
+      </button>
+      <a href="/firmware"
+         class="px-3 py-2 rounded-lg text-xs font-medium bg-white dark:bg-uos-dark-surface border border-slate-200 dark:border-slate-700 hover:border-uos-blue text-slate-700 dark:text-slate-200">
+        Firmware
+      </a>
+      <button type="button"
+              hx-post="/devices/{{ device.mac }}/reboot?view=faceplate"
+              hx-confirm="Send reboot command to {{ device.name }}?"
+              hx-target="#device-faceplate-wrap"
+              hx-swap="innerMorph"
+              class="px-3 py-2 rounded-lg text-xs font-medium bg-white dark:bg-uos-dark-surface border border-slate-200 dark:border-slate-700 hover:border-amber-500 hover:text-amber-600 text-slate-700 dark:text-slate-200 cursor-pointer">
+        Reboot
+      </button>
+      <button type="button"
+              hx-post="/devices/{{ device.mac }}/reset-factory"
+              hx-confirm="WARNING: Send Factory Reset (setdefault) to {{ device.name }}?"
+              hx-target="#device-faceplate-wrap"
+              hx-swap="innerMorph"
+              class="px-3 py-2 rounded-lg text-xs font-medium bg-white dark:bg-uos-dark-surface border border-slate-200 dark:border-slate-700 hover:border-red-500 hover:text-red-500 text-slate-500 cursor-pointer">
+        Factory Reset
+      </button>
+    </div>
+  </div>
+
+  <!-- Live hardware faceplate with 4s HTMX polling (also updates table and telemetry) -->
+  <input type="hidden" id="active-port-idx" name="port" :value="selectedPort">
+  <div id="device-faceplate-wrap"
+       hx-get="/partials/devices/{{ device.mac }}/faceplate"
+       hx-include="#active-port-idx"
+       hx-trigger="every 4s"
+       hx-swap="innerMorph">
+    {% include "partials/device_faceplate.html" %}
+  </div>
+
+  <!-- Section tabs -->
+  <div class="border-b border-slate-200 dark:border-slate-800 flex items-center gap-6 text-xs font-semibold">
+    <button type="button" @click="tab = 'ports'"
+            :class="tab === 'ports' ? 'border-uos-blue text-uos-blue' : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'"
+            class="pb-3 border-b-2 transition-colors cursor-pointer">
+      Port Manager
+    </button>
+    <button type="button" @click="tab = 'config'"
+            :class="tab === 'config' ? 'border-uos-blue text-uos-blue' : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'"
+            class="pb-3 border-b-2 transition-colors cursor-pointer">
+      Switch Settings (STP, Jumbo, IP, Mgmt VLAN)
+    </button>
+    <button type="button" @click="tab = 'provision'"
+            :class="tab === 'provision' ? 'border-uos-blue text-uos-blue' : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'"
+            class="pb-3 border-b-2 transition-colors cursor-pointer">
+      Provisioning Preview (system_cfg)
+    </button>
+  </div>
+
+  <!-- Tab 1: Port management (table + drawer) -->
+  <div x-show="tab === 'ports'" class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+    <div id="device-port-table-wrap" class="xl:col-span-7">
+      {% include "partials/device_port_table.html" %}
+    </div>
+    <div id="port-drawer" class="xl:col-span-5">
+      {% if port_drawer_data %}
+      {% with port=port_drawer_data.port, spec=port_drawer_data.spec, vlans=port_drawer_data.vlans %}
+      {% include "partials/port_drawer.html" %}
+      {% endwith %}
+      {% else %}
+      {% with port=none, spec=spec, vlans=vlans %}
+      {% include "partials/port_drawer.html" %}
+      {% endwith %}
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Tab 2: Global switch settings -->
+  <div x-show="tab === 'config'" x-cloak class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <form hx-post="/devices/{{ device.mac }}/meta"
+          hx-target="#device-faceplate-wrap"
+          hx-swap="innerMorph"
+          class="lg:col-span-7 bg-white dark:bg-uos-dark-surface rounded-xl border border-slate-200/80 dark:border-slate-800 p-5 space-y-4">
+      <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Global Switch Configuration</h3>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Switch Name (Hostname)</label>
+          <input type="text" name="name" value="{{ device.name }}" required
+                 class="w-full px-3 py-2 rounded-lg text-xs bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-uos-blue focus:outline-none">
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5 mb-1">
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Management VLAN</label>
+            <button type="button" class="uos-help-btn" aria-label="Management VLAN info"
+                    data-help-title="Management VLAN"
+                    data-help="VLAN on which the switch obtains its management IP address and sends /inform packets to SwitchLite."
+                    data-help-tip="Warning: Make sure the uplink carries this VLAN before changing it.">?</button>
+          </div>
+          <select name="management_vlan"
+                  class="w-full px-3 py-2 rounded-lg text-xs bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-uos-blue focus:outline-none">
+            {% for v in vlans %}
+            <option value="{{ v.vlan_id }}" {% if v.vlan_id == device.management_vlan %}selected{% endif %}>VLAN {{ v.vlan_id }} — {{ v.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      {% if spec.supports_stp %}
+      <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-uos-dark border border-slate-200 dark:border-slate-800 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-semibold text-slate-800 dark:text-slate-200">Spanning Tree Protocol (RSTP / STP)</span>
+              <button type="button" class="uos-help-btn" aria-label="Spanning Tree Protocol info"
+                      data-help-title="Spanning Tree Protocol"
+                      data-help="Prevents L2 loops by automatically blocking redundant paths between switches. Avoids broadcast storms that would take down the network."
+                      data-help-tip="Recommended to keep enabled on all managed switches.">?</button>
+            </div>
+            <div class="text-[11px] text-slate-400">Prevents L2 loops on the switch</div>
+          </div>
+          <input type="checkbox" name="stp_status" value="1" {% if device.stp_status %}checked{% endif %} class="rounded text-uos-blue cursor-pointer">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <div class="flex items-center gap-1.5 mb-1">
+              <label class="block text-[11px] text-slate-500">STP Version</label>
+              <button type="button" class="uos-help-btn" aria-label="STP Version info"
+                      data-help-title="RSTP vs STP"
+                      data-help="RSTP (802.1w) is the rapid evolution of STP (802.1D): it converges in 1–2 seconds instead of 30–50 seconds and is backward compatible."
+                      data-help-tip="Keep RSTP unless you have legacy incompatible equipment.">?</button>
+            </div>
+            <select name="stp_version" class="w-full px-2.5 py-1.5 rounded-lg text-xs bg-white dark:bg-uos-dark-surface border border-slate-300 dark:border-slate-700">
+              <option value="rstp" {% if device.stp_version == "rstp" %}selected{% endif %}>RSTP (802.1w — Recommended)</option>
+              <option value="stp" {% if device.stp_version == "stp" %}selected{% endif %}>STP (802.1D)</option>
+            </select>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5 mb-1">
+              <label class="block text-[11px] text-slate-500">Bridge Priority (step 4096)</label>
+              <button type="button" class="uos-help-btn" aria-label="STP Bridge Priority info"
+                      data-help-title="STP Bridge Priority"
+                      data-help="Determines which switch becomes the network's Root Bridge: lower number = higher priority."
+                      data-help-tip="Use 4096 on the core switch closest to the router and 32768 (or 61440) on downstream switches.">?</button>
+            </div>
+            <select name="stp_priority" class="w-full px-2.5 py-1.5 rounded-lg text-xs font-mono bg-white dark:bg-uos-dark-surface border border-slate-300 dark:border-slate-700">
+              <option value="4096" {% if device.stp_priority == 4096 %}selected{% endif %}>4096 (Core Root)</option>
+              <option value="8192" {% if device.stp_priority == 8192 %}selected{% endif %}>8192</option>
+              <option value="16384" {% if device.stp_priority == 16384 %}selected{% endif %}>16384</option>
+              <option value="32768" {% if device.stp_priority == 32768 %}selected{% endif %}>32768 (Default)</option>
+              <option value="61440" {% if device.stp_priority == 61440 %}selected{% endif %}>61440 (Edge)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <label class="flex items-center justify-between p-3 rounded-lg bg-slate-50 dark:bg-uos-dark border border-slate-200 dark:border-slate-800 cursor-pointer">
+          <div>
+            <div class="text-xs font-medium text-slate-800 dark:text-slate-200">Blue Status LED</div>
+            <div class="text-[11px] text-slate-400">Front chassis LED</div>
+          </div>
+          <input type="checkbox" name="led_enabled" value="1" {% if device.led_enabled %}checked{% endif %} class="rounded text-uos-blue">
+        </label>
+
+        {% if spec.supports_jumbo %}
+        <div class="flex items-center justify-between p-3 rounded-lg bg-slate-50 dark:bg-uos-dark border border-slate-200 dark:border-slate-800">
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-medium text-slate-800 dark:text-slate-200">Jumbo Frames (MTU 9216)</span>
+              <button type="button" class="uos-help-btn" aria-label="Jumbo Frames info"
+                      data-help-title="Jumbo Frames (MTU 9216)"
+                      data-help="Allows Ethernet frames up to 9216 bytes instead of the standard 1500 bytes, reducing CPU overhead during heavy NAS or storage transfers."
+                      data-help-tip="Must be enabled consistently on all switches and hosts in the segment.">?</button>
+            </div>
+            <div class="text-[11px] text-slate-400">NAS / iSCSI 2.5G performance</div>
+          </div>
+          <input type="checkbox" name="jumbo_frames" value="1" {% if device.jumbo_frames %}checked{% endif %} class="rounded text-uos-blue cursor-pointer">
+        </div>
+        {% endif %}
+      </div>
+
+      {% if spec.has_combo_sfp %}
+      <div>
+        <div class="flex items-center gap-1.5 mb-1">
+          <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">10G Combo Port Preference (Port 9 RJ45 / Port 10 SFP+)</label>
+          <button type="button" class="uos-help-btn" aria-label="10G Combo Port info"
+                  data-help-title="10G Combo Port (Port 9 / Port 10)"
+                  data-help="Port 9 (RJ45) and Port 10 (SFP+) share the same physical 10G uplink: only one can be active at a time."
+                  data-help-tip="Automatic selects the port with a connected cable.">?</button>
+        </div>
+        <select name="combo_prefer" class="w-full px-3 py-2 rounded-lg text-xs bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700">
+          <option value="auto" {% if device.combo_prefer == "auto" %}selected{% endif %}>Automatic</option>
+          <option value="rj45" {% if device.combo_prefer == "rj45" %}selected{% endif %}>Prefer Port 9 (10GbE RJ45)</option>
+          <option value="sfp" {% if device.combo_prefer == "sfp" %}selected{% endif %}>Prefer Port 10 (10GbE SFP+)</option>
+        </select>
+      </div>
+      {% endif %}
+
+      <!-- IP configuration (DHCP or static) -->
+      <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-uos-dark border border-slate-200 dark:border-slate-800 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-800 dark:text-slate-200">Management IP Address</span>
+          <div class="inline-flex rounded-lg bg-white dark:bg-uos-dark-surface border border-slate-200 dark:border-slate-700 p-0.5 text-xs">
+            <label class="px-2.5 py-1 rounded cursor-pointer" :class="ipMode === 'dhcp' ? 'bg-uos-blue text-white font-semibold' : 'text-slate-500'">
+              <input type="radio" name="ip_mode" value="dhcp" x-model="ipMode" class="sr-only"> DHCP
+            </label>
+            <label class="px-2.5 py-1 rounded cursor-pointer" :class="ipMode === 'static' ? 'bg-uos-blue text-white font-semibold' : 'text-slate-500'">
+              <input type="radio" name="ip_mode" value="static" x-model="ipMode" class="sr-only"> Static
+            </label>
+          </div>
+        </div>
+        <div x-show="ipMode === 'static'" x-cloak class="grid grid-cols-2 gap-2.5">
+          <input type="text" name="static_ip" value="{{ device.static_ip }}" placeholder="IP (e.g. 192.168.0.65)" class="px-2.5 py-1.5 rounded-lg text-xs font-mono bg-white dark:bg-uos-dark-surface border border-slate-300 dark:border-slate-700">
+          <input type="text" name="static_netmask" value="{{ device.static_netmask }}" placeholder="Netmask (255.255.255.0)" class="px-2.5 py-1.5 rounded-lg text-xs font-mono bg-white dark:bg-uos-dark-surface border border-slate-300 dark:border-slate-700">
+          <input type="text" name="static_gateway" value="{{ device.static_gateway }}" placeholder="Gateway (e.g. 192.168.0.1)" class="px-2.5 py-1.5 rounded-lg text-xs font-mono bg-white dark:bg-uos-dark-surface border border-slate-300 dark:border-slate-700">
+          <input type="text" name="static_dns1" value="{{ device.static_dns1 }}" placeholder="DNS (e.g. 192.168.0.1)" class="px-2.5 py-1.5 rounded-lg text-xs font-mono bg-white dark:bg-uos-dark-surface border border-slate-300 dark:border-slate-700">
+        </div>
+      </div>
+
+      <button type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-uos-blue hover:bg-uos-blue-hover text-white shadow-sm shadow-uos-blue/25 cursor-pointer">
+        Save &amp; Apply Provisioning
+      </button>
+    </form>
+
+    <!-- AuthKey and removal section -->
+    <div class="lg:col-span-5 space-y-5">
+      <form hx-post="/devices/{{ device.mac }}/authkey"
+            hx-target="#device-faceplate-wrap"
+            hx-swap="innerMorph"
+            class="bg-white dark:bg-uos-dark-surface rounded-xl border border-slate-200/80 dark:border-slate-800 p-5 space-y-4">
+        <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Inform Encryption Key (x_authkey)</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+          Used to encrypt/decrypt this switch's <code class="font-mono">/inform</code> packets with AES-128-GCM. Can be imported automatically from UniFi OS in <em>Settings</em>.
+        </p>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">AES-128 AuthKey (32 hex chars)</label>
+          <input type="text" name="auth_key" value="{{ device.auth_key }}" placeholder="32 hex characters"
+                 class="w-full px-3 py-2 rounded-lg text-xs font-mono bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-uos-blue focus:outline-none">
+        </div>
+        <div class="text-[11px] text-slate-400 font-mono space-y-1">
+          <div>Platform: {{ spec.platform }} · Max VLAN: {{ spec.max_vlan_count }}</div>
+          <div>Current CfgVersion: {% if device.cfg_version %}{{ device.cfg_version }}{% else %}--{% endif %}</div>
+          <div>Expected CfgVersion: {% if device.expected_cfg_version %}{{ device.expected_cfg_version }}{% else %}--{% endif %}</div>
+        </div>
+        <button type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 text-white cursor-pointer">
+          Update AuthKey
+        </button>
+      </form>
+
+      <div class="bg-white dark:bg-uos-dark-surface rounded-xl border border-red-200/70 dark:border-red-900/40 p-5 space-y-3">
+        <h3 class="text-sm font-semibold text-red-600 dark:text-red-400">Remove Device</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400">Removes this switch from the SwitchLite database.</p>
+        <form method="POST" action="/devices/{{ device.mac }}/delete" onsubmit="return confirm('Permanently remove this switch from SwitchLite?')">
+          <button type="submit" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-red-500/10 hover:bg-red-500 hover:text-white text-red-600 dark:text-red-400 transition-colors cursor-pointer">
+            Forget Switch
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab 3: Provisioning system_cfg preview -->
+  <div x-show="tab === 'provision'" x-cloak class="bg-white dark:bg-uos-dark-surface rounded-xl border border-slate-200/80 dark:border-slate-800 p-5 space-y-3">
+    <div>
+      <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Exact <code class="font-mono text-uos-blue">setparam</code> Payload for {{ spec.platform }}</h3>
+      <p class="text-xs text-slate-500 dark:text-slate-400">Verified against the official Ubiquiti <code class="font-mono">{{ spec.platform }}</code> firmware parser.</p>
+    </div>
+    <pre id="provision-preview" class="p-4 rounded-xl bg-slate-950 text-emerald-300 text-xs font-mono overflow-x-auto leading-relaxed max-h-[460px]">{{ provision_preview }}</pre>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,28 @@
+<!-- Live port telemetry strip -->
+{% if port %}
+{% set has_poe = spec is defined and spec and spec.has_poe_out %}
+<div class="grid grid-cols-3 divide-x divide-slate-100 dark:divide-slate-800 border-b border-slate-200/80 dark:border-slate-800 text-center py-3 bg-white dark:bg-uos-dark-surface">
+  <div>
+    <div class="text-[10px] uppercase text-slate-400 font-semibold">RX / TX Live</div>
+    <div class="text-xs font-mono font-semibold text-slate-800 dark:text-slate-200 mt-0.5">↓ {{ port.rx_rate_bps | format_rate }}</div>
+    <div class="text-[10px] font-mono text-slate-400">↑ {{ port.tx_rate_bps | format_rate }}</div>
+  </div>
+  <div>
+    <div class="text-[10px] uppercase text-slate-400 font-semibold">Total Traffic</div>
+    <div class="text-xs font-mono font-semibold text-slate-800 dark:text-slate-200 mt-0.5">↓ {{ port.rx_bytes | format_bytes }}</div>
+    <div class="text-[10px] font-mono text-slate-400">↑ {{ port.tx_bytes | format_bytes }}</div>
+  </div>
+  <div>
+    <div class="text-[10px] uppercase text-slate-400 font-semibold">{% if has_poe %}PoE Output{% else %}Err / Drop{% endif %}</div>
+    {% if has_poe %}
+    <div class="text-xs font-mono font-semibold {% if port.poe_active %}text-amber-600 dark:text-amber-400{% else %}text-slate-400{% endif %} mt-0.5">
+      {% if port.poe_active %}{{ port.poe_power_w | f1 }} W{% else %}0.0 W{% endif %}
+    </div>
+    <div class="text-[10px] font-mono text-slate-400">{% if port.poe_active %}{{ port.poe_voltage_v | f1 }} V{% else %}Inactive{% endif %}</div>
+    {% else %}
+    <div class="text-xs font-mono font-semibold text-slate-800 dark:text-slate-200 mt-0.5">{{ port.rx_errors }} / {{ port.tx_errors }}</div>
+    <div class="text-[10px] font-mono text-slate-400">drop {{ port.rx_dropped }}/{{ port.tx_dropped }}</div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}

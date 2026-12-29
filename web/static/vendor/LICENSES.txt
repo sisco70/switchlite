@@ -1,0 +1,14 @@
+Third-Party Frontend Assets Bundled in web/static/vendor/
+=========================================================
+
+1. Alpine.js (alpine.min.js)
+   Copyright (c) Caleb Porzio and contributors
+   SPDX-License-Identifier: MIT
+   Repository: https://github.com/alpinejs/alpine
+   License text: https://github.com/alpinejs/alpine/blob/main/LICENSE.md
+
+2. HTMX (htmx.min.js)
+   Copyright (c) Big Sky Software and contributors
+   SPDX-License-Identifier: 0BSD / BSD-2-Clause
+   Repository: https://github.com/bigskysoftware/htmx
+   License text: https://github.com/bigskysoftware/htmx/blob/master/LICENSE

@@ -1,0 +1,50 @@
+SwitchLite
+Copyright 2026 Francesco (sisco70)
+
+This product is licensed under the Apache License, Version 2.0.
+You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+or in the LICENSE file distributed with this repository.
+
+================================================================================
+HARDWARE & NETWORK LIABILITY DISCLAIMER
+================================================================================
+
+SwitchLite is provided "AS IS", without warranty of any kind, express or
+implied. Using this software to adopt, configure, provision, reboot, reset, or
+upgrade the firmware of network switches or other hardware is done ENTIRELY AT
+YOUR OWN RISK.
+
+In no event shall the author (Francesco / sisco70) or any contributors be
+liable for any hardware damage, bricked or unresponsive devices, failed
+firmware updates, misconfigured VLANs/STP/PoE settings, loss of connectivity,
+loss of data, or any other direct, indirect, incidental, or consequential
+damages resulting from the use or misuse of this software.
+
+Always verify your configuration, keep a physical backup/recovery plan (such
+as local console/reset access), and double-check firmware compatibility before
+applying changes or flashing devices.
+
+================================================================================
+TRADEMARK & NON-AFFILIATION NOTICE
+================================================================================
+
+SwitchLite is an independent, community-developed open-source project. It is
+NOT affiliated with, endorsed by, sponsored by, or officially supported by
+Ubiquiti Inc.
+
+"Ubiquiti", "UniFi", "UniFi OS", and "Flex" are trademarks or registered
+trademarks of Ubiquiti Inc. All product names, model numbers, and trademarks
+mentioned in this project are the property of their respective owners and are
+used strictly for descriptive and interoperability purposes.
+
+SwitchLite does not include or redistribute any proprietary Ubiquiti software
+or firmware binaries.
+
+================================================================================
+THIRD-PARTY OPEN-SOURCE COMPONENTS
+================================================================================
+
+This software includes or depends on open-source components licensed under
+permissive and weak-copyleft licenses (MIT, Apache-2.0, BSD, ISC, Zlib,
+Public Domain, MPL-2.0, and dynamically linked LGPL-2.1+ system libraries on
+Linux). See THIRD_PARTY_LICENSES.md for the complete list and attribution.

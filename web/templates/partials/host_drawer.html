@@ -1,0 +1,113 @@
+{% if host %}
+<div class="bg-white dark:bg-uos-dark-surface rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden">
+  <!-- Selected host header -->
+  <div class="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 flex items-center justify-between">
+    <div class="min-w-0">
+      <div class="flex items-center gap-2">
+        <span class="w-2.5 h-2.5 rounded-full {% if host.online %}bg-emerald-500{% else %}bg-slate-400{% endif %}"></span>
+        <h3 class="text-sm font-semibold text-slate-900 dark:text-white truncate">{{ host.display_name }}</h3>
+      </div>
+      <div class="text-[11px] font-mono text-slate-400 mt-0.5">{{ host.ip }} · {{ host.mac }}</div>
+    </div>
+    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+      {{ host.device_type }}
+    </span>
+  </div>
+
+  <!-- Detected details (OUI, DNS, ports, latency) -->
+  <div class="p-4 border-b border-slate-100 dark:border-slate-800 space-y-1.5 text-xs">
+    <div class="flex justify-between"><span class="text-slate-400">Vendor (OUI)</span><span class="font-medium text-slate-700 dark:text-slate-200">{% if host.vendor %}{{ host.vendor }}{% else %}Unknown{% endif %}</span></div>
+    <div class="flex justify-between"><span class="text-slate-400">DNS/SSDP Hostname</span><span class="font-mono text-slate-700 dark:text-slate-200">{% if host.hostname %}{{ host.hostname }}{% else %}--{% endif %}</span></div>
+    <div class="flex justify-between"><span class="text-slate-400">Open TCP Services</span><span class="font-mono text-uos-blue">{% if host.open_ports %}{{ host.open_ports }}{% else %}None detected{% endif %}</span></div>
+    <div class="flex justify-between"><span class="text-slate-400">Latency / Sources</span><span class="font-mono text-slate-500">{% if host.latency_ms > 0 %}{{ host.latency_ms | f1 }}ms{% else %}--{% endif %} · {{ host.sources }}</span></div>
+  </div>
+
+  <!-- Form to edit host metadata and topology placement -->
+  <form hx-post="/topology/host/{{ host.mac }}"
+        hx-include="#topo-filters input, #topo-filters select"
+        hx-target="#topology-wrap"
+        hx-swap="innerHTML"
+        class="p-4 space-y-3">
+    <div>
+      <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Custom Name</label>
+      <input type="text" name="custom_name" value="{{ host.custom_name }}" placeholder="{{ host.display_name }}"
+             class="w-full px-3 py-1.5 rounded-lg text-xs bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700">
+    </div>
+    <div class="grid grid-cols-2 gap-2.5">
+      <div>
+        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Device Type</label>
+        <select name="device_type" class="w-full px-2.5 py-1.5 rounded-lg text-xs bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700">
+          <option value="gateway" {% if host.device_type == "gateway" %}selected{% endif %}>Gateway / Router</option>
+          <option value="switch" {% if host.device_type == "switch" %}selected{% endif %}>Switch</option>
+          <option value="ap" {% if host.device_type == "ap" %}selected{% endif %}>Access Point</option>
+          <option value="server" {% if host.device_type == "server" %}selected{% endif %}>Server / NAS</option>
+          <option value="workstation" {% if host.device_type == "workstation" %}selected{% endif %}>Workstation / PC</option>
+          <option value="tv" {% if host.device_type == "tv" %}selected{% endif %}>Smart TV / Media</option>
+          <option value="iot" {% if host.device_type == "iot" %}selected{% endif %}>IoT / Smart Home</option>
+          <option value="printer" {% if host.device_type == "printer" %}selected{% endif %}>Printer</option>
+          <option value="mobile" {% if host.device_type == "mobile" %}selected{% endif %}>Mobile / Tablet</option>
+          <option value="unknown" {% if host.device_type == "unknown" %}selected{% endif %}>Other</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">VLAN</label>
+        <select name="vlan_id" class="w-full px-2.5 py-1.5 rounded-lg text-xs bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700">
+          {% for v in vlans %}
+          <option value="{{ v.vlan_id }}" {% if v.vlan_id == host.vlan_id %}selected{% endif %}>VLAN {{ v.vlan_id }} — {{ v.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="grid grid-cols-3 gap-2.5">
+      <div class="col-span-2">
+        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Connected Switch</label>
+        <select name="switch_mac" class="w-full px-2.5 py-1.5 rounded-lg text-xs bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700">
+          <option value="">Direct on LAN / Gateway</option>
+          {% for sw in switches %}
+          <option value="{{ sw.mac }}" {% if sw.mac == host.switch_mac %}selected{% endif %}>{{ sw.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Port #</label>
+        <input type="number" name="switch_port" min="0" max="24" value="{{ host.switch_port }}"
+               class="w-full px-2.5 py-1.5 rounded-lg text-xs font-mono bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700">
+      </div>
+    </div>
+    <div>
+      <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Connected Under (Non-UniFi Switch / AP)</label>
+      <select name="parent_mac" class="w-full px-2.5 py-1.5 rounded-lg text-xs bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700">
+        <option value="">Automatic (from switch port / FDB)</option>
+        {% for cand in parent_candidates %}
+        <option value="{{ cand.mac }}" {% if cand.mac == host.parent_mac %}selected{% endif %}>{{ cand.display_name }} ({{ cand.device_type }} · {{ cand.ip }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Notes</label>
+      <input type="text" name="notes" value="{{ host.notes }}" placeholder="Optional (e.g. room location)"
+             class="w-full px-3 py-1.5 rounded-lg text-xs bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700">
+    </div>
+    <div class="flex items-center justify-between pt-1">
+      <button type="button"
+              hx-post="/topology/host/{{ host.mac }}/delete"
+              hx-include="#topo-filters input, #topo-filters select"
+              hx-confirm="Remove this host from the map?"
+              hx-target="#topology-wrap"
+              hx-swap="innerHTML"
+              class="text-xs text-red-500 hover:underline cursor-pointer">Delete</button>
+      <button type="submit" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-uos-blue hover:bg-uos-blue-hover text-white cursor-pointer">
+        Save Host
+      </button>
+    </div>
+  </form>
+</div>
+{% else %}
+<!-- Host inspector empty state -->
+<div class="bg-white dark:bg-uos-dark-surface rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center space-y-2">
+  <div class="text-xs font-semibold text-slate-700 dark:text-slate-300">LAN Host Inspector</div>
+  <p class="text-xs text-slate-400 leading-relaxed">
+    Click a node on the topology map or a row in the table to view OUI vendor, open TCP ports, latency, and assign the host to a switch port or VLAN.
+  </p>
+</div>
+{% endif %}

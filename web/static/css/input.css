@@ -1,0 +1,143 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-uos-blue: #006FFF;
+  --color-uos-blue-hover: #0058CC;
+  --color-uos-canvas: #F4F5F7;
+  --color-uos-dark: #0B0E14;
+  --color-uos-dark-surface: #131822;
+  --color-uos-dark-elevated: #1B2230;
+  --color-uos-green: #00C48C;
+  --color-uos-cyan: #00A3FF;
+  --color-uos-amber: #F59E0B;
+  --color-uos-red: #EF4444;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  /* Align <select> dropdown styling on WebKitGTK (Linux) and WKWebView (macOS) with light/dark theme */
+  select {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 2rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2364748b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.6rem center;
+    background-size: 1rem 1rem;
+    cursor: pointer;
+  }
+  select option,
+  select optgroup {
+    background-color: #ffffff;
+    color: #0f172a;
+  }
+  .dark select {
+    color: #f1f5f9;
+    background-color: #0b0e14;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2394a3b8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+  }
+  .dark select option,
+  .dark select optgroup {
+    background-color: #131822;
+    color: #f1f5f9;
+  }
+  [x-cloak] {
+    display: none !important;
+  }
+}
+
+/* Subtle UniFi hardware chassis gradient & port tile styling */
+.uos-chassis {
+  background: linear-gradient(180deg, #ffffff 0%, #f1f3f6 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 4px 16px rgba(15, 23, 42, 0.06);
+}
+.dark .uos-chassis {
+  background: linear-gradient(180deg, #1d2433 0%, #141925 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+
+.uos-led-online {
+  background: #006FFF;
+  box-shadow: 0 0 10px rgba(0, 111, 255, 0.85);
+}
+.uos-led-locate {
+  background: #006FFF;
+  animation: uos-blink 0.5s steps(2, start) infinite;
+}
+.uos-led-pending {
+  background: #F59E0B;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.7);
+}
+@keyframes uos-blink {
+  0%, 100% { opacity: 1; box-shadow: 0 0 14px #006FFF; }
+  50% { opacity: 0.15; box-shadow: none; }
+}
+
+.port-disabled-stripes {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 4px,
+    rgba(148, 163, 184, 0.18) 4px,
+    rgba(148, 163, 184, 0.18) 8px
+  );
+}
+
+/* HTMX 4 subtle request indicator */
+.htmx-indicator {
+  opacity: 0;
+  transition: opacity 150ms ease-in;
+}
+.htmx-request .htmx-indicator,
+.htmx-request.htmx-indicator {
+  opacity: 1;
+}
+
+/* Help icon button (?) and floating explanatory popover */
+.uos-help-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 9999px;
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 1;
+  color: #64748b;
+  background-color: rgba(148, 163, 184, 0.16);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease;
+}
+.uos-help-btn:hover,
+.uos-help-btn:focus-visible,
+.uos-help-btn[aria-expanded="true"] {
+  color: #ffffff;
+  background-color: var(--color-uos-blue);
+  border-color: var(--color-uos-blue);
+  outline: none;
+}
+.dark .uos-help-btn {
+  color: #94a3b8;
+  background-color: rgba(148, 163, 184, 0.12);
+  border-color: rgba(148, 163, 184, 0.28);
+}
+.dark .uos-help-btn:hover,
+.dark .uos-help-btn:focus-visible,
+.dark .uos-help-btn[aria-expanded="true"] {
+  color: #ffffff;
+  background-color: var(--color-uos-blue);
+  border-color: var(--color-uos-blue);
+}

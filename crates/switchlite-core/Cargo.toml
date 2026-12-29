@@ -1,0 +1,54 @@
+[package]
+name = "switchlite-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+# Async runtime and HTTP server
+tokio = { version = "1", features = ["full"] }
+axum = { version = "0.8", features = ["multipart", "form", "query"] }
+tower = "0.5"
+tower-http = { version = "0.6", features = ["limit"] }
+
+# HTML templates (MiniJinja) and assets embedded in the binary
+minijinja = { version = "2", features = ["builtins", "loader"] }
+rust-embed = "8"
+
+# SQLite persistence (bundled, zero system dependencies)
+rusqlite = { version = "0.37", features = ["bundled"] }
+
+# Serialization, timestamps, and utilities
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["serde"] }
+rand = "0.9"
+hex = "0.4"
+url = "2"
+socket2 = "0.5"
+
+# Authentication and UniFi Inform (TNBU) protocol cryptography
+bcrypt = "0.17"
+aes = "0.8"
+aes-gcm = "0.10"
+cbc = "0.1"
+flate2 = "1"
+snap = "1"
+md-5 = "0.10"
+sha2 = "0.10"
+
+# HTTP client for Ubiquiti firmware feed and UniFi OS importer
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+
+# Concise, clean logging
+tracing = "0.1"
+
+# Ergonomic error handling
+anyhow = "1"
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3"
+http-body-util = "0.1"

@@ -1,0 +1,72 @@
+{% extends "layouts/base.html" %}
+{% block content %}
+<div x-data="{
+       query: '',
+       modelFilter: 'all',
+       hiddenCount: 0,
+       totalCount: 0,
+       applyFilters() {
+         const wrap = this.$refs.tableWrap;
+         if (!wrap) return;
+         const q = this.query.trim().toLowerCase();
+         const rows = wrap.querySelectorAll('tr[data-device-row]');
+         let visible = 0;
+         rows.forEach(tr => {
+           const mOk = this.modelFilter === 'all' || tr.dataset.model === this.modelFilter;
+           const qOk = !q || (tr.dataset.search || '').includes(q);
+           const show = mOk && qOk;
+           tr.hidden = !show;
+           if (show) visible++;
+         });
+         this.totalCount = rows.length;
+         this.hiddenCount = rows.length - visible;
+         const emptyRow = wrap.querySelector('tr[data-filter-empty]');
+         if (emptyRow) emptyRow.hidden = !(rows.length > 0 && visible === 0);
+       }
+     }"
+     x-init="
+       $nextTick(() => applyFilters());
+       $watch('query', () => applyFilters());
+       $watch('modelFilter', () => applyFilters());
+     "
+     class="space-y-4">
+  <!-- Search filter bar and L2 discovery scan -->
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="relative">
+        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
+        </svg>
+        <input type="text" x-model="query" placeholder="Search name, IP, or MAC..."
+               class="pl-9 pr-3 py-1.5 text-xs rounded-lg bg-white dark:bg-uos-dark-surface border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-uos-blue w-56">
+      </div>
+      <div class="inline-flex rounded-lg bg-white dark:bg-uos-dark-surface border border-slate-200 dark:border-slate-700 p-0.5 text-xs">
+        <button type="button" @click="modelFilter = 'all'" :class="modelFilter === 'all' ? 'bg-uos-blue text-white' : 'text-slate-600 dark:text-slate-400'" class="px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer">All</button>
+        <button type="button" @click="modelFilter = 'USW-Flex-2.5G-5'" :class="modelFilter === 'USW-Flex-2.5G-5' ? 'bg-uos-blue text-white' : 'text-slate-600 dark:text-slate-400'" class="px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer">Flex 5</button>
+        <button type="button" @click="modelFilter = 'USW-Flex-2.5G-8'" :class="modelFilter === 'USW-Flex-2.5G-8' ? 'bg-uos-blue text-white' : 'text-slate-600 dark:text-slate-400'" class="px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer">Flex 8</button>
+        <button type="button" @click="modelFilter = 'USW-Flex-2.5G-8-PoE'" :class="modelFilter === 'USW-Flex-2.5G-8-PoE' ? 'bg-uos-blue text-white' : 'text-slate-600 dark:text-slate-400'" class="px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer">Flex 8 PoE</button>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button type="button"
+              hx-post="/api/discovery/probe?view=devices"
+              hx-target="#devices-table-wrap"
+              hx-swap="innerMorph"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-uos-dark-surface border border-slate-200 dark:border-slate-700 hover:border-uos-blue transition-colors cursor-pointer">
+        L2 Scan
+      </button>
+    </div>
+  </div>
+
+  <!-- Devices table with 4s HTMX polling -->
+  <div id="devices-table-wrap"
+       x-ref="tableWrap"
+       x-init="$el.addEventListener('htmx:after:swap', () => applyFilters())"
+       hx-get="/partials/devices"
+       hx-trigger="every 4s"
+       hx-swap="innerMorph">
+    {% include "partials/device_table.html" %}
+  </div>
+</div>
+{% endblock %}

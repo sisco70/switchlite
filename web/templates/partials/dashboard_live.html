@@ -1,0 +1,236 @@
+<!-- Quick actions bar -->
+<div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+  <div>
+    <p class="text-xs text-slate-500 dark:text-slate-400">
+      Real-time overview of your <span class="font-medium text-slate-700 dark:text-slate-200">Ubiquiti UniFi Flex 2.5G</span> switches · auto-refresh every 4s
+    </p>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <button type="button"
+            hx-post="/api/discovery/probe?view=dashboard"
+            hx-target="#dashboard-live"
+            hx-swap="innerMorph"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-uos-dark-surface border border-slate-200 dark:border-slate-700 hover:border-uos-blue text-slate-700 dark:text-slate-200 transition-colors cursor-pointer">
+      <svg class="w-3.5 h-3.5 text-uos-blue" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M8.288 15.038a5.25 5.25 0 017.424 0M5.106 11.856c3.807-3.808 9.98-3.808 13.788 0M1.924 8.674c5.565-5.565 14.587-5.565 20.152 0M12.53 18.22l-.53.53-.53-.53a.75.75 0 011.06 0z"/>
+      </svg>
+      L2 Scan (UDP 10001)
+    </button>
+    <a href="/topology"
+       class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-uos-blue hover:bg-uos-blue-hover text-white shadow-sm shadow-uos-blue/25 transition-colors">
+      Network Topology
+    </a>
+  </div>
+</div>
+
+<!-- Main KPI indicators -->
+<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+  <div class="bg-white dark:bg-uos-dark-surface rounded-xl border border-slate-200/80 dark:border-slate-800 p-4">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Flex 2.5G Switches</span>
+      <span class="w-2 h-2 rounded-full {% if stats.online_devices > 0 %}bg-emerald-500{% else %}bg-slate-300{% endif %}"></span>
+    </div>
+    <div class="flex items-baseline gap-2">
+      <span class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{{ stats.online_devices }}</span>
+      <span class="text-xs text-slate-400">/ {{ stats.total_devices }} total</span>
+    </div>
+    {% if stats.pending_devices > 0 %}
+    <p class="text-[11px] text-amber-600 dark:text-amber-400 mt-1.5 font-medium">{{ stats.pending_devices }} pending adoption</p>
+    {% else %}
+    <p class="text-[11px] text-slate-400 mt-1.5">All devices synchronized</p>
+    {% endif %}
+  </div>
+
+  <div class="bg-white dark:bg-uos-dark-surface rounded-xl border border-slate-200/80 dark:border-slate-800 p-4">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Active Ports</span>
+      <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">2.5G / 10G</span>
+    </div>
+    <div class="flex items-baseline gap-2">
+      <span class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{{ stats.active_ports }}</span>
+      <span class="text-xs text-slate-400">/ {{ stats.total_ports }} ports</span>
+    </div>
+    <p class="text-[11px] text-slate-400 mt-1.5">{{ stats.multi_gig_ports }} Multi-Gig links (≥2.5 GbE)</p>
+  </div>
+
+  <div class="bg-white dark:bg-uos-dark-surface rounded-xl border border-slate-200/80 dark:border-slate-800 p-4">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Aggregate Throughput</span>
+      <svg class="w-4 h-4 text-uos-blue" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3 7.5L7.5 3m0 0L12 7.5M7.5 3v13.5m13.5 0L16.5 21m0 0L12 16.5m4.5 4.5V7.5"/>
+      </svg>
+    </div>
+    <div class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{{ stats.total_throughput_bps | format_rate }}</div>
+    <p class="text-[11px] text-slate-400 mt-1.5">RX {{ stats.total_rx_bps | format_rate }} · TX {{ stats.total_tx_bps | format_rate }}</p>
+  </div>
+
+  <div class="bg-white dark:bg-uos-dark-surface rounded-xl border border-slate-200/80 dark:border-slate-800 p-4">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Total PoE Power</span>
+      <svg class="w-4 h-4 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/>
+      </svg>
+    </div>
+    <div class="flex items-baseline gap-2">
+      <span class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{{ stats.total_poe_draw_w | f1 }} W</span>
+      {% if stats.total_poe_budget_w > 0 %}
+      <span class="text-xs text-slate-400">/ {{ stats.total_poe_budget_w | f0 }} W</span>
+      {% endif %}
+    </div>
+    <p class="text-[11px] text-slate-400 mt-1.5">{{ stats.active_poe_ports }} powered PoE ports</p>
+  </div>
+</div>
+
+<!-- Main grid: switches and recent events -->
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+  <!-- Switch cards list -->
+  <div class="xl:col-span-2 space-y-4">
+    <div class="flex items-center justify-between">
+      <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Discovered &amp; Adopted Flex 2.5G Switches</h2>
+      <a href="/devices" class="text-xs font-medium text-uos-blue hover:underline">View all →</a>
+    </div>
+
+    {% if not devices %}
+    <div class="bg-white dark:bg-uos-dark-surface rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
+      <div class="w-12 h-12 mx-auto rounded-xl bg-uos-blue/10 text-uos-blue flex items-center justify-center mb-3">
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2"/>
+        </svg>
+      </div>
+      <h3 class="text-sm font-semibold text-slate-900 dark:text-white">No Flex 2.5G switches connected yet</h3>
+      <p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto mt-1.5 leading-relaxed">
+        Run an <strong>L2 Scan</strong>, import your switch from UniFi OS on the <a href="/settings" class="text-uos-blue font-medium hover:underline">Settings</a> page, or point the switch to <code class="font-mono text-uos-blue">{{ settings.controller_inform_url }}</code>.
+      </p>
+    </div>
+    {% else %}
+    <div class="space-y-3">
+      {% for dev in devices %}
+      <div class="bg-white dark:bg-uos-dark-surface rounded-xl border border-slate-200/80 dark:border-slate-800 p-4 hover:border-uos-blue/40 transition-all">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-2.5 h-8 rounded-full shrink-0 {% if dev.locating %}uos-led-locate{% elif dev.state == "connected" %}uos-led-online{% elif dev.state == "pending" %}uos-led-pending{% else %}bg-slate-300 dark:bg-slate-700{% endif %}"></div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <a href="/devices/{{ dev.mac }}" class="text-sm font-semibold text-slate-900 dark:text-white hover:text-uos-blue truncate">{{ dev.name }}</a>
+                <span class="px-1.5 py-0.5 text-[10px] font-medium rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">{{ dev.model }}</span>
+              </div>
+              <div class="text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5">
+                {{ dev.ip }} · {{ dev.mac }} {% if dev.version %}· v{{ dev.version }}{% endif %}
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <!-- Device connection status badge -->
+            {% if dev.state == "connected" %}
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Online
+            </span>
+            {% elif dev.state == "provisioning" %}
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-500/10 text-uos-blue">
+              <span class="w-1.5 h-1.5 rounded-full bg-uos-blue animate-ping"></span> Provisioning
+            </span>
+            {% elif dev.state == "adopting" %}
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-500/10 text-uos-blue">
+              <span class="w-1.5 h-1.5 rounded-full bg-uos-blue animate-pulse"></span> Adopting...
+            </span>
+            {% elif dev.state == "pending" %}
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-400">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Ready to Adopt
+            </span>
+            {% elif dev.state == "discovered" %}
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-purple-500/10 text-purple-700 dark:text-purple-400">
+              <span class="w-1.5 h-1.5 rounded-full bg-purple-500"></span> L2 Discovered
+            </span>
+            {% else %}
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-500/10 text-slate-600 dark:text-slate-400">
+              <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> Offline
+            </span>
+            {% endif %}
+
+            {% if dev.state == "pending" or dev.state == "discovered" or dev.state == "adopting" %}
+            <button type="button"
+                    hx-post="/devices/{{ dev.mac }}/adopt?view=dashboard"
+                    hx-target="#dashboard-live"
+                    hx-swap="innerMorph"
+                    class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-uos-blue hover:bg-uos-blue-hover text-white transition-colors cursor-pointer">
+              {% if dev.state == "adopting" %}Retry Adoption{% else %}Adopt{% endif %}
+            </button>
+            {% else %}
+            <a href="/devices/{{ dev.mac }}"
+               class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-uos-blue hover:text-white text-slate-700 dark:text-slate-200 transition-colors">
+              Port Manager
+            </a>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Compact port status bar -->
+        <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+          {% for port in dev.ports %}
+          <a href="/devices/{{ port.device_mac }}?port={{ port.port_idx }}"
+             title="Port {{ port.port_idx }} ({{ port.name }}) · {{ port.speed_badge }} · VLAN {{ port.native_vlan_id }}{% if port.poe_active %} · PoE {{ port.poe_power_w | f1 }}W{% endif %}"
+             class="relative w-10 h-9 rounded-md border flex flex-col items-center justify-center text-[10px] font-semibold transition-transform hover:scale-105
+                    {% if not port.enabled %}border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 text-slate-400 port-disabled-stripes
+                    {% elif not port.link_up %}border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-slate-400
+                    {% elif port.link_speed_mbps >= 10000 %}border-cyan-400/70 bg-cyan-500/15 text-cyan-700 dark:text-cyan-300
+                    {% elif port.link_speed_mbps >= 2500 %}border-emerald-400/70 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300
+                    {% elif port.link_speed_mbps >= 1000 %}border-green-400/70 bg-green-500/15 text-green-700 dark:text-green-300
+                    {% else %}border-amber-400/70 bg-amber-500/15 text-amber-700 dark:text-amber-300{% endif %}">
+            <span class="text-[9px] opacity-70 leading-none">{{ port.port_idx }}</span>
+            <span class="leading-tight">{{ port.speed_badge }}</span>
+            {% if port.poe_active %}
+            <span class="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center text-[8px] font-bold shadow">⚡</span>
+            {% endif %}
+            {% if port.is_uplink %}
+            <span class="absolute -top-1 -left-1 w-3.5 h-3.5 rounded-full bg-uos-blue text-white flex items-center justify-center text-[8px] font-bold shadow">↑</span>
+            {% endif %}
+          </a>
+          {% endfor %}
+
+          <div class="ml-auto flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400">
+            {% if dev.poe_budget_w > 0 %}
+            <span class="font-medium text-amber-600 dark:text-amber-400">⚡ {{ dev.poe_draw_w | f1 }}W / {{ dev.poe_budget_w | f0 }}W</span>
+            {% endif %}
+            {% if dev.temperature_c and dev.temperature_c > 0 %}
+            <span>{{ dev.temperature_c | f0 }}°C</span>
+            {% endif %}
+            {% if dev.uptime > 0 %}
+            <span>{{ dev.uptime | format_uptime }}</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Recent events log column -->
+  <div class="space-y-4">
+    <div class="flex items-center justify-between">
+      <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Recent Activity &amp; Events</h2>
+      <a href="/inspector" class="text-xs font-medium text-uos-blue hover:underline">Packet Log →</a>
+    </div>
+    <div class="bg-white dark:bg-uos-dark-surface rounded-xl border border-slate-200/80 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800/80 max-h-[540px] overflow-y-auto">
+      {% if not events %}
+      <div class="p-6 text-center text-xs text-slate-400">No events recorded.</div>
+      {% else %}
+      {% for ev in events %}
+      <div class="p-3.5 flex items-start gap-2.5">
+        <span class="mt-1.5 w-2 h-2 rounded-full shrink-0
+                     {% if ev.level == "error" %}bg-red-500{% elif ev.level == "warn" %}bg-amber-500{% elif ev.level == "success" %}bg-emerald-500{% else %}bg-uos-blue{% endif %}"></span>
+        <div class="min-w-0 flex-1">
+          <p class="text-xs text-slate-700 dark:text-slate-200 leading-snug">{{ ev.message }}</p>
+          <div class="flex items-center gap-2 mt-1 text-[10px] text-slate-400 font-mono">
+            <span>{{ ev.timestamp | local_time }}</span>
+            <span class="uppercase">{{ ev.category }}</span>
+            {% if ev.device_mac %}<span>{{ ev.device_mac }}</span>{% endif %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+      {% endif %}
+    </div>
+  </div>
+</div>

@@ -1,0 +1,9 @@
+/target/
+/tools/tailwindcss
+/web/static/css/app.css
+*.db
+*.db-shm
+*.db-wal
+*.bin
+switchlite-backup-*.json
+.DS_Store

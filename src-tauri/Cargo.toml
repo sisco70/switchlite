@@ -1,0 +1,24 @@
+[package]
+name = "switchlite"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "SwitchLite — Lightweight independent controller compatible with Ubiquiti UniFi Flex 2.5G switches"
+
+[[bin]]
+name = "switchlite"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+switchlite-core = { path = "../crates/switchlite-core" }
+tauri = { version = "2", features = [] }
+tokio = { version = "1", features = ["full"] }
+axum = "0.8"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+serde_json = "1"

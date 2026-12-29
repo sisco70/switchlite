@@ -1,0 +1,19 @@
+[package]
+name = "switchlite-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "switchlite-cli"
+path = "src/main.rs"
+
+[dependencies]
+switchlite-core = { path = "../crates/switchlite-core" }
+axum = "0.8"
+tokio = { version = "1", features = ["full"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+anyhow = "1"

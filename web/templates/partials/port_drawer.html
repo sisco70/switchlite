@@ -1,0 +1,477 @@
+{% if port %}
+<div class="bg-white dark:bg-uos-dark-surface rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden"
+     data-vlans='{{ vlans | tojson }}'
+     data-native="{{ port.native_vlan_id }}"
+     data-mode="{% if port.tagged_vlan_mode %}{{ port.tagged_vlan_mode }}{% else %}all{% endif %}"
+     data-tagged="{{ port.tagged_vlans }}"
+     x-data="{
+       vlans: [],
+       pvid: 1,
+       members: [1],
+       opMode: '{% if port.op_mode %}{{ port.op_mode }}{% else %}switch{% endif %}',
+       stormOn: {% if port.storm_ctrl %}true{% else %}false{% endif %},
+       showAdv: false,
+       init() {
+         try { this.vlans = JSON.parse(this.$el.dataset.vlans || '[]'); } catch { this.vlans = []; }
+         this.pvid = parseInt(this.$el.dataset.native, 10) || 1;
+         const mode = this.$el.dataset.mode || 'all';
+         const validIDs = this.vlans.map(v => v.vlan_id);
+         if (mode === 'all') {
+           this.members = [...new Set([this.pvid, ...validIDs])].sort((a, b) => a - b);
+         } else if (mode === 'block_all') {
+           this.members = [this.pvid];
+         } else {
+           const raw = (this.$el.dataset.tagged || '').split(',').map(s => parseInt(s.trim(), 10)).filter(n => !isNaN(n) && validIDs.includes(n));
+           this.members = [...new Set([this.pvid, ...raw])].sort((a, b) => a - b);
+         }
+       },
+       isMember(id) {
+         return id === this.pvid || this.members.includes(id);
+       },
+       toggleMember(id) {
+         if (id === this.pvid) return;
+         if (this.members.includes(id)) {
+           this.members = this.members.filter(x => x !== id);
+         } else {
+           this.members = [...this.members, id].sort((a, b) => a - b);
+         }
+       },
+       setPVID(id) {
+         const wasPureAccess = (this.members.length === 1 && this.members[0] === this.pvid);
+         if (wasPureAccess) {
+           this.members = [id];
+         } else if (!this.members.includes(id)) {
+           this.members = [...this.members, id].sort((a, b) => a - b);
+         }
+         this.pvid = id;
+       },
+       setTrunkAll() {
+         this.members = [...new Set([this.pvid, ...this.vlans.map(v => v.vlan_id)])].sort((a, b) => a - b);
+       },
+       setAccessOnly() {
+         this.members = [this.pvid];
+       },
+       taggedIDs() {
+         return this.vlans.map(v => v.vlan_id).filter(id => id !== this.pvid && this.members.includes(id)).sort((a, b) => a - b);
+       },
+       excludedIDs() {
+         return this.vlans.map(v => v.vlan_id).filter(id => id !== this.pvid && !this.members.includes(id)).sort((a, b) => a - b);
+       },
+       taggedMode() {
+         const t = this.taggedIDs();
+         const ex = this.excludedIDs();
+         if (t.length === 0) return 'block_all';
+         if (ex.length === 0) return 'all';
+         return 'custom';
+       },
+       roleLabel() {
+         const m = this.taggedMode();
+         if (m === 'block_all') return 'Access · PVID ' + this.pvid;
+         if (m === 'all') return 'Trunk · PVID ' + this.pvid;
+         return 'Hybrid · PVID ' + this.pvid;
+       },
+       taggedCSV() {
+         return this.taggedIDs().join(',');
+       },
+       excludedCSV() {
+         return this.excludedIDs().join(',');
+       },
+       cfgSummary() {
+         const parts = ['pvid=' + this.pvid, 'untagged=' + this.pvid];
+         const t = this.taggedCSV();
+         const ex = this.excludedCSV();
+         if (t) parts.push('tagged=' + t);
+         if (ex) parts.push('exclude=' + ex);
+         return parts.join(' · ');
+       }
+     }">
+  <!-- Port drawer header -->
+  <div class="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-900/40">
+    <div>
+      <div class="flex items-center gap-2">
+        <span class="px-2 py-0.5 rounded-md bg-uos-blue text-white text-xs font-bold font-mono">Port {{ port.port_idx }}</span>
+        <span class="text-sm font-semibold text-slate-900 dark:text-white">{{ port.media }}</span>
+        {% if port.stp_state %}
+        <span class="px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 text-[10px] font-mono text-slate-600 dark:text-slate-300">STP: {{ port.stp_state }}</span>
+        {% endif %}
+      </div>
+      {% if port.peer_label %}
+      <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">Peer: <strong class="text-slate-700 dark:text-slate-200">{{ port.peer_label }}</strong></div>
+      {% elif port.last_connected_mac %}
+      <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono">Last MAC: {{ port.last_connected_mac }}</div>
+      {% endif %}
+    </div>
+    <span class="px-2.5 py-1 rounded-full text-xs font-bold
+                 {% if not port.enabled %}bg-slate-200 dark:bg-slate-800 text-slate-500
+                 {% elif port.op_mode == "mirror" %}bg-purple-500/15 text-purple-600 dark:text-purple-300
+                 {% elif not port.link_up %}bg-slate-100 dark:bg-slate-800 text-slate-400
+                 {% elif port.link_speed_mbps >= 10000 %}bg-cyan-500/15 text-cyan-700 dark:text-cyan-300
+                 {% elif port.link_speed_mbps >= 2500 %}bg-emerald-500/15 text-emerald-700 dark:text-emerald-300
+                 {% else %}bg-green-500/15 text-green-700 dark:text-green-300{% endif %}">
+      {{ port.speed_badge }}
+    </span>
+  </div>
+
+  <!-- Live port telemetry (refreshed every 4s without altering the form) -->
+  <div id="port-telemetry-strip">
+    {% include "partials/port_telemetry.html" %}
+  </div>
+
+  <!-- Port configuration form -->
+  <form hx-post="/devices/{{ port.device_mac }}/ports/{{ port.port_idx }}"
+        hx-target="#port-drawer"
+        hx-swap="innerHTML"
+        class="p-5 space-y-4">
+
+    <div class="flex items-center justify-between gap-3">
+      <div class="flex-1">
+        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Port Name</label>
+        <input type="text" name="name" value="{{ port.name }}"
+               class="w-full px-3 py-2 rounded-lg text-xs bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-uos-blue focus:outline-none">
+      </div>
+      <div class="pt-5">
+        <label class="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-uos-dark cursor-pointer">
+          <input type="checkbox" name="enabled" value="1" {% if port.enabled %}checked{% endif %} class="rounded text-uos-blue">
+          <span class="text-xs font-medium text-slate-700 dark:text-slate-200">Enabled</span>
+        </label>
+      </div>
+    </div>
+
+    {% if spec.supports_mirror %}
+    <div class="grid grid-cols-2 gap-3">
+      <div>
+        <div class="flex items-center gap-1.5 mb-1">
+          <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Operation Mode</label>
+          <button type="button" class="uos-help-btn" aria-label="Operation Mode Info"
+                  data-help-title="Operation Mode"
+                  data-help="Switching is standard L2 operation. Port Mirroring copies all RX/TX traffic from another port to this port for analysis with Wireshark or an IDS."
+                  data-help-tip="In Mirror mode, the port does not forward normal LAN traffic.">?</button>
+        </div>
+        <select name="op_mode" x-model="opMode"
+                class="w-full px-3 py-2 rounded-lg text-xs bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-uos-blue focus:outline-none">
+          <option value="switch">Switching (Normal)</option>
+          <option value="mirror">Port Mirroring</option>
+        </select>
+      </div>
+      <div x-show="opMode === 'mirror'" x-cloak>
+        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Mirror Source Port</label>
+        <input type="number" name="mirror_src_port" min="1" max="{{ spec.port_count }}" value="{% if port.mirror_src_port > 0 %}{{ port.mirror_src_port }}{% else %}1{% endif %}"
+               class="w-full px-3 py-2 rounded-lg text-xs font-mono bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-uos-blue focus:outline-none">
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- IEEE 802.1Q VLAN membership and PVID table -->
+    <div class="space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">VLAN Membership (IEEE 802.1Q)</label>
+        <div class="flex items-center gap-1.5 text-[11px]">
+          <button type="button" @click="setTrunkAll()"
+                  class="px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-uos-dark text-slate-600 dark:text-slate-300 hover:border-uos-blue hover:text-uos-blue cursor-pointer transition-colors">
+            Trunk (All)
+          </button>
+          <button type="button" @click="setAccessOnly()"
+                  class="px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-uos-dark text-slate-600 dark:text-slate-300 hover:border-uos-blue hover:text-uos-blue cursor-pointer transition-colors">
+            Access (PVID only)
+          </button>
+        </div>
+      </div>
+
+      <input type="hidden" name="native_vlan_id" :value="pvid">
+      <input type="hidden" name="tagged_vlan_mode" :value="taggedMode()">
+      <input type="hidden" name="tagged_vlans" :value="taggedCSV()">
+      <input type="hidden" name="excluded_vlans" :value="excludedCSV()">
+
+      <div class="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-uos-dark overflow-hidden">
+        <!-- VLAN table header -->
+        <div class="grid grid-cols-[1fr_58px_46px_88px] items-center gap-2 px-3 py-1.5 bg-slate-100/90 dark:bg-slate-900/70 border-b border-slate-200/80 dark:border-slate-800 text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+          <span>VLAN</span>
+          <span class="text-center" title="Include VLAN on this port">Member</span>
+          <span class="text-center" title="Port VLAN ID (Untagged / Native)">PVID</span>
+          <span class="text-right">802.1Q</span>
+        </div>
+
+        <!-- VLAN rows -->
+        <div class="divide-y divide-slate-200/70 dark:divide-slate-800">
+          <template x-for="v in vlans" :key="v.vlan_id">
+            <div class="grid grid-cols-[1fr_58px_46px_88px] items-center gap-2 px-3 py-2 text-xs transition-colors hover:bg-slate-100/60 dark:hover:bg-slate-800/40"
+                 :class="isMember(v.vlan_id) ? '' : 'opacity-65'">
+              <!-- VLAN info -->
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" :style="'background-color:' + (v.color || '#006FFF')"></span>
+                <div class="min-w-0 truncate">
+                  <span class="font-semibold text-slate-800 dark:text-slate-100" x-text="'VLAN ' + v.vlan_id"></span>
+                  <span class="text-slate-600 dark:text-slate-300" x-text="' — ' + v.name"></span>
+                </div>
+              </div>
+
+              <!-- VLAN member selection -->
+              <label class="flex justify-center" :class="v.vlan_id === pvid ? 'cursor-not-allowed' : 'cursor-pointer'">
+                <input type="checkbox"
+                       :checked="isMember(v.vlan_id)"
+                       :disabled="v.vlan_id === pvid"
+                       @change="toggleMember(v.vlan_id)"
+                       class="w-3.5 h-3.5 rounded text-uos-blue border-slate-300 dark:border-slate-600 cursor-pointer disabled:cursor-not-allowed">
+              </label>
+
+              <!-- Native PVID selection -->
+              <label class="flex justify-center cursor-pointer">
+                <input type="radio"
+                       name="pvid_ui_radio_{{ port.port_idx }}"
+                       :checked="v.vlan_id === pvid"
+                       @change="setPVID(v.vlan_id)"
+                       class="w-3.5 h-3.5 text-uos-blue border-slate-300 dark:border-slate-600 cursor-pointer">
+              </label>
+
+              <!-- 802.1Q status badge -->
+              <div class="flex justify-end">
+                <span x-show="v.vlan_id === pvid"
+                      class="px-2 py-0.5 rounded-full text-[10px] font-semibold whitespace-nowrap bg-uos-blue text-white">
+                  Untagged (U)
+                </span>
+                <span x-show="v.vlan_id !== pvid && isMember(v.vlan_id)"
+                      class="px-2 py-0.5 rounded-full text-[10px] font-semibold whitespace-nowrap border border-uos-blue/50 text-uos-blue bg-uos-blue/5">
+                  Tagged (T)
+                </span>
+                <span x-show="v.vlan_id !== pvid && !isMember(v.vlan_id)"
+                      class="px-2 py-0.5 rounded-full text-[10px] font-medium whitespace-nowrap border border-slate-300 dark:border-slate-700 text-slate-400">
+                  Excluded
+                </span>
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <!-- Profile and system_cfg summary -->
+      <div class="px-2.5 py-1.5 rounded-md bg-slate-100/80 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <span class="font-medium text-slate-600 dark:text-slate-300 shrink-0" x-text="roleLabel()"></span>
+        <code class="font-mono text-[10.5px] text-slate-700 dark:text-emerald-300 truncate" x-text="cfgSummary()"></code>
+      </div>
+    </div>
+
+    <!-- Link speed and PoE output -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div>
+        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Link Speed</label>
+        <select name="speed_mode"
+                class="w-full px-3 py-2 rounded-lg text-xs bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-uos-blue focus:outline-none">
+          <option value="auto" {% if port.speed_mode == "auto" %}selected{% endif %}>Auto-Negotiation</option>
+          {% if spec.has_uplink_10g and port.port_idx >= spec.uplink_port_idx %}
+          <option value="10000" {% if port.speed_mode == "10000" %}selected{% endif %}>10 Gbps FDX</option>
+          {% endif %}
+          <option value="2500" {% if port.speed_mode == "2500" %}selected{% endif %}>2.5 Gbps FDX</option>
+          <option value="1000" {% if port.speed_mode == "1000" %}selected{% endif %}>1 Gbps FDX</option>
+          <option value="100" {% if port.speed_mode == "100" %}selected{% endif %}>100 Mbps FDX</option>
+          <option value="10" {% if port.speed_mode == "10" %}selected{% endif %}>10 Mbps FDX</option>
+        </select>
+      </div>
+
+      {% if spec.has_poe_out and port.port_idx <= 8 %}
+      <div>
+        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">PoE++ Output</label>
+        <select name="poe_mode"
+                class="w-full px-3 py-2 rounded-lg text-xs bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-uos-blue focus:outline-none">
+          <option value="auto" {% if port.poe_mode == "auto" %}selected{% endif %}>PoE / PoE++ (Auto)</option>
+          <option value="off" {% if port.poe_mode == "off" %}selected{% endif %}>Off</option>
+        </select>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Advanced port controls (expandable) -->
+    <div class="border-t border-slate-100 dark:border-slate-800 pt-3">
+      <button type="button" @click="showAdv = !showAdv"
+              class="w-full flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-uos-blue cursor-pointer">
+        <span>Advanced Controls (STP, Loop Protect, Isolation, Flow, Storm)</span>
+        <svg class="w-4 h-4 transition-transform" :class="showAdv ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/>
+        </svg>
+      </button>
+
+      <div x-show="showAdv" x-cloak class="mt-3 space-y-3">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div class="inline-flex items-center gap-1.5">
+            <label class="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+              <input type="checkbox" name="port_isolation" value="1" {% if port.port_isolation %}checked{% endif %} class="rounded text-uos-blue">
+              Port Isolation
+            </label>
+            <button type="button" class="uos-help-btn" aria-label="Port Isolation Info"
+                    data-help-title="Port Isolation"
+                    data-help="Prevents the device on this port from communicating directly with other isolated ports on the same switch; it can only talk to uplinks and non-isolated ports."
+                    data-help-tip="Useful for Guest clients or IoT devices.">?</button>
+          </div>
+          {% if spec.supports_flow_ctrl %}
+          <div class="inline-flex items-center gap-1.5">
+            <label class="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+              <input type="checkbox" name="flow_ctrl" value="1" {% if port.flow_ctrl %}checked{% endif %} class="rounded text-uos-blue">
+              Flow Control
+            </label>
+            <button type="button" class="uos-help-btn" aria-label="Flow Control Info"
+                    data-help-title="Flow Control (802.3x)"
+                    data-help="Enables PAUSE frames to temporarily slow down the sender when the port buffer fills up, reducing dropped packets."
+                    data-help-tip="Useful on mixed-speed links (e.g. 2.5G to 1G or 100M).">?</button>
+          </div>
+          {% endif %}
+          {% if spec.supports_stp %}
+          <div class="inline-flex items-center gap-1.5">
+            <label class="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+              <input type="checkbox" name="stp_port_mode" value="1" {% if port.stp_port_mode %}checked{% endif %} class="rounded text-uos-blue">
+              Port RSTP/STP
+            </label>
+            <button type="button" class="uos-help-btn" aria-label="Port RSTP/STP Info"
+                    data-help-title="Port RSTP / STP"
+                    data-help="Participates in Spanning Tree Protocol on this port to automatically detect and block L2 network loops."
+                    data-help-tip="Recommended enabled on all ports.">?</button>
+          </div>
+          {% endif %}
+          <div class="inline-flex items-center gap-1.5">
+            <label class="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+              <input type="checkbox" name="lldp_med" value="1" {% if port.lldp_med %}checked{% endif %} class="rounded text-uos-blue">
+              LLDP-MED
+            </label>
+            <button type="button" class="uos-help-btn" aria-label="LLDP-MED Info"
+                    data-help-title="LLDP-MED"
+                    data-help="Exchanges device identity information (name, port, voice/network VLAN) with connected neighbors."
+                    data-help-tip="Also helps SwitchLite detect inter-switch links in Topology.">?</button>
+          </div>
+        </div>
+
+        <!-- Advanced STP and Loop Protection options (Flex 2.5G firmware v7.4+) -->
+        {% if spec.supports_stp %}
+        <div class="p-3 rounded-lg bg-slate-50 dark:bg-uos-dark border border-slate-200 dark:border-slate-800 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-semibold text-slate-700 dark:text-slate-200">L2 &amp; STP Protection</span>
+            <span class="px-1.5 py-0.5 rounded bg-uos-blue/10 text-uos-blue font-mono text-[10px] font-semibold">Firmware 7.4+</span>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5 mb-1">
+              <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">STP Edge Port (PortFast)</label>
+              <button type="button" class="uos-help-btn" aria-label="STP Edge Port Info"
+                      data-help-title="STP Edge Port (PortFast)"
+                      data-help="Edge ports transition immediately to Forwarding state when a cable is plugged in, skipping the STP delay (useful for fast DHCP/boot on PCs, TVs, and APs)."
+                      data-help-tip="Use Auto or Disabled on ports connected to other switches.">?</button>
+            </div>
+            <select name="stp_edge_mode"
+                    class="w-full px-2.5 py-1.5 rounded-lg text-xs bg-white dark:bg-uos-dark-surface border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-uos-blue focus:outline-none">
+              <option value="auto" {% if not port.stp_edge_mode or port.stp_edge_mode == "auto" %}selected{% endif %}>Auto (Auto-detect)</option>
+              <option value="enabled" {% if port.stp_edge_mode == "enabled" %}selected{% endif %}>Enabled (Edge / End client)</option>
+              <option value="disabled" {% if port.stp_edge_mode == "disabled" %}selected{% endif %}>Disabled (Uplink / Switch)</option>
+            </select>
+          </div>
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-2 pt-0.5">
+            <div class="inline-flex items-center gap-1.5">
+              <label class="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+                <input type="checkbox" name="stp_bpdu_guard" value="1" {% if port.stp_bpdu_guard %}checked{% endif %} class="rounded text-uos-blue">
+                BPDU Guard
+              </label>
+              <button type="button" class="uos-help-btn" aria-label="BPDU Guard Info"
+                      data-help-title="BPDU Guard"
+                      data-help="Immediately blocks the port if it receives unexpected STP frames (BPDUs), preventing an accidentally connected switch from altering the topology."
+                      data-help-tip="Enable only on end-client ports, NOT on uplinks or other switches.">?</button>
+            </div>
+            <div class="inline-flex items-center gap-1.5">
+              <label class="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300"
+                     :class="opMode === 'mirror' ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'">
+                <input type="checkbox" name="loop_protect" value="1"
+                       {% if port.loop_protect %}checked{% endif %}
+                       :disabled="opMode === 'mirror'"
+                       class="rounded text-uos-blue">
+                Loop Protection
+              </label>
+              <button type="button" class="uos-help-btn" aria-label="Loop Protection Info"
+                      data-help-title="Loop Protection (keepalive)"
+                      data-help="Sends periodic keepalive packets to detect and block L2 loops even behind unmanaged switches that do not support STP."
+                      data-help-tip="Automatically disabled by firmware on Mirror ports.">?</button>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+
+        {% if spec.supports_rate_limit %}
+        <div>
+          <div class="flex items-center gap-1.5 mb-1">
+            <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">Egress Rate Limit (Kbps — 0 = unlimited)</label>
+            <button type="button" class="uos-help-btn" aria-label="Egress Rate Limit Info"
+                    data-help-title="Egress Rate Limit"
+                    data-help="Limits the maximum egress traffic rate from the switch to the connected device (e.g. 100000 = 100 Mbps). Leave 0 for unlimited bandwidth."
+                    data-help-tip="Useful for throttling Guest clients or cameras/IoT.">?</button>
+          </div>
+          <input type="number" name="egress_limit_kbps" min="0" max="10000000" step="100" value="{{ port.egress_limit_kbps }}"
+                 class="w-full px-3 py-1.5 rounded-lg text-xs font-mono bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-uos-blue focus:outline-none">
+        </div>
+        {% endif %}
+
+        {% if spec.supports_storm_ctrl %}
+        <div class="p-3 rounded-lg bg-slate-50 dark:bg-uos-dark border border-slate-200 dark:border-slate-800 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="inline-flex items-center gap-1.5">
+              <span class="text-xs font-medium text-slate-700 dark:text-slate-200">Storm Control (pkts/s)</span>
+              <button type="button" class="uos-help-btn" aria-label="Storm Control Info"
+                      data-help-title="Storm Control"
+                      data-help="Limits the maximum ingress packets per second (Broadcast, Multicast, or unknown Unicast) on the port to prevent a loop or faulty device from saturating the LAN."
+                      data-help-tip="Typical value on client ports: 1000 pkts/s (0 = disabled).">?</button>
+            </div>
+            <input type="checkbox" name="storm_ctrl" value="1" x-model="stormOn" class="rounded text-uos-blue cursor-pointer">
+          </div>
+          <div x-show="stormOn" x-cloak class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-0.5">Broadcast</label>
+              <input type="number" name="storm_bcast" min="0" value="{{ port.storm_bcast }}" placeholder="1000"
+                     class="w-full px-2 py-1 rounded text-xs font-mono bg-white dark:bg-uos-dark-surface border border-slate-300 dark:border-slate-700">
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-0.5">Multicast</label>
+              <input type="number" name="storm_mcast" min="0" value="{{ port.storm_mcast }}" placeholder="1000"
+                     class="w-full px-2 py-1 rounded text-xs font-mono bg-white dark:bg-uos-dark-surface border border-slate-300 dark:border-slate-700">
+            </div>
+            <div>
+              <label class="block text-[10px] text-slate-400 mb-0.5">Unicast</label>
+              <input type="number" name="storm_ucast" min="0" value="{{ port.storm_ucast }}" placeholder="0"
+                     class="w-full px-2 py-1 rounded text-xs font-mono bg-white dark:bg-uos-dark-surface border border-slate-300 dark:border-slate-700">
+            </div>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if port.sfp_found %}
+    <div class="p-3 rounded-lg bg-cyan-500/10 border border-cyan-500/20 text-xs text-cyan-800 dark:text-cyan-200">
+      <strong>SFP+ Module Detected:</strong> {% if port.sfp_vendor %}{{ port.sfp_vendor }}{% else %}SFP+ 10G{% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Port actions -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+      <div class="flex items-center gap-1.5">
+        {% if spec.has_poe_out and port.port_idx <= 8 %}
+        <button type="button"
+                hx-post="/devices/{{ port.device_mac }}/ports/{{ port.port_idx }}/poe-cycle"
+                hx-target="#port-drawer"
+                hx-swap="innerHTML"
+                class="px-2.5 py-2 rounded-lg text-xs font-medium bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 transition-colors cursor-pointer">
+          ⚡ Cycle PoE
+        </button>
+        {% endif %}
+        <button type="button"
+                hx-post="/devices/{{ port.device_mac }}/ports/{{ port.port_idx }}/clear-counters"
+                hx-target="#port-drawer"
+                hx-swap="innerHTML"
+                title="Clear RX/TX statistics for this port"
+                class="px-2.5 py-2 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer">
+          Clear Counters
+        </button>
+      </div>
+      <button type="submit"
+              class="px-4 py-2 rounded-lg text-xs font-semibold bg-uos-blue hover:bg-uos-blue-hover text-white shadow-sm shadow-uos-blue/25 transition-colors cursor-pointer">
+        Apply Port Changes
+      </button>
+    </div>
+  </form>
+</div>
+{% else %}
+<div class="bg-white dark:bg-uos-dark-surface rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-xs text-slate-400">
+  Select a port from the faceplate or table to configure it.
+</div>
+{% endif %}

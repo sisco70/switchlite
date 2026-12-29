@@ -1,0 +1,75 @@
+{% extends "layouts/base.html" %}
+{% block content %}
+<div class="space-y-6" x-data="{ openGuide: false }">
+  <!-- Inform server mode panel and log actions -->
+  <form hx-post="/inspector/mode"
+        hx-target="#inspector-feed-wrap"
+        hx-swap="innerMorph"
+        class="bg-white dark:bg-uos-dark-surface rounded-xl border border-slate-200/80 dark:border-slate-800 p-5 space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Inform Server Mode (<code class="font-mono text-uos-blue">{{ inform_addr }}/inform</code>)</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          In <strong>Native Controller</strong> mode, SwitchLite manages your Flex 2.5G switches directly. Enable <strong>Transparent Proxy</strong> only if you want to inspect packets forwarded to another controller.
+        </p>
+      </div>
+      <div class="flex items-center gap-3">
+        <button type="button" @click="openGuide = !openGuide"
+                class="text-xs font-medium text-uos-blue hover:underline cursor-pointer">
+          <span x-text="openGuide ? 'Hide guide' : 'Protocol guide →'"></span>
+        </button>
+        <button type="button"
+                hx-post="/inspector/clear"
+                hx-target="#inspector-feed-wrap"
+                hx-swap="innerMorph"
+                class="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 hover:border-red-400 hover:text-red-500 text-slate-600 dark:text-slate-300 cursor-pointer">
+          Clear Log
+        </button>
+      </div>
+    </div>
+
+    <div x-show="openGuide" x-cloak class="p-4 rounded-xl bg-blue-50/80 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/50 text-xs text-slate-700 dark:text-slate-300 space-y-1.5 leading-relaxed">
+      <div class="font-semibold text-uos-blue">Real-time TNBU packet inspection:</div>
+      <p>Every <code class="font-mono">/inform</code> packet exchanged between the switch and SwitchLite is decrypted (AES-128-GCM / CBC + Snappy / Zlib) and logged below. Click a row to expand the 40B header and JSON payload; auto-refresh pauses while a packet is expanded.</p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <label class="flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-colors
+                    {% if settings.proxy_enabled %}border-amber-400 bg-amber-50/60 dark:bg-amber-500/10{% else %}border-slate-200 dark:border-slate-700{% endif %}">
+        <input type="checkbox" name="proxy_enabled" value="1" {% if settings.proxy_enabled %}checked{% endif %} class="mt-0.5 rounded text-amber-500">
+        <div>
+          <div class="text-xs font-semibold text-slate-900 dark:text-white">Enable Transparent Inform Proxy</div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Forwards binary TNBU packets to an upstream controller and decrypts them read-only.</div>
+        </div>
+      </label>
+
+      <label class="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer">
+        <input type="checkbox" name="capture_enabled" value="1" {% if settings.capture_enabled %}checked{% endif %} class="mt-0.5 rounded text-uos-blue">
+        <div>
+          <div class="text-xs font-semibold text-slate-900 dark:text-white">Log TNBU Packets to SQLite</div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Stores the last 300 packets (hex header + decrypted JSON) for diagnostics.</div>
+        </div>
+      </label>
+    </div>
+
+    <div class="flex flex-wrap items-end gap-3">
+      <div class="flex-1 min-w-[240px]">
+        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Upstream Inform URL (only when Proxy is enabled)</label>
+        <input type="text" name="proxy_upstream_url" value="{{ settings.proxy_upstream_url }}" placeholder="http://127.0.0.1:8081/inform"
+               class="w-full px-3 py-2 rounded-lg text-xs font-mono bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-uos-blue focus:outline-none">
+      </div>
+      <button type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-uos-blue hover:bg-uos-blue-hover text-white cursor-pointer">
+        Save Mode
+      </button>
+    </div>
+  </form>
+
+  <!-- Captured packets feed with 3s HTMX polling (paused while a packet is expanded) -->
+  <div id="inspector-feed-wrap"
+       hx-get="/partials/inspector-feed"
+       hx-trigger="every 3s [!document.querySelector('#inspector-feed-wrap details[open]')]"
+       hx-swap="innerMorph">
+    {% include "partials/inspector_feed.html" %}
+  </div>
+</div>
+{% endblock %}

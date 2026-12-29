@@ -1,0 +1,245 @@
+<!-- Firmware panel with 3s HTMX polling active only during an OTA upgrade -->
+<div class="space-y-6"
+     {% if has_active_upgrade %}hx-get="/partials/firmware" hx-trigger="every 3s" hx-target="#firmware-panel-wrap" hx-swap="innerMorph"{% endif %}>
+  <!-- Header and update check -->
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <p class="text-xs text-slate-500 dark:text-slate-400">
+        Check for official Ubiquiti updates (<code class="font-mono">fw-update.ubnt.com</code>) or upload a local <code class="font-mono">.bin</code> file served directly by SwitchLite over the LAN.
+      </p>
+    </div>
+    <button type="button"
+            hx-post="/firmware/check"
+            hx-target="#firmware-panel-wrap"
+            hx-swap="innerHTML"
+            class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold bg-uos-blue hover:bg-uos-blue-hover text-white shadow-sm shadow-uos-blue/25 cursor-pointer">
+      Check Ubiquiti Updates
+    </button>
+  </div>
+
+  <!-- Switch firmware status table -->
+  <div class="bg-white dark:bg-uos-dark-surface rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden">
+    <div class="px-4 py-3 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+      <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Flex 2.5G Switch Firmware Status</h2>
+      {% if has_active_upgrade %}
+      <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-uos-blue/15 text-uos-blue text-[11px] font-semibold">
+        <span class="w-2 h-2 rounded-full bg-uos-blue animate-pulse"></span>
+        OTA upgrade in progress · 3s sync
+      </span>
+      {% endif %}
+    </div>
+    <div class="overflow-x-auto">
+      <!-- Column headers -->
+      <div class="hidden md:grid md:grid-cols-[minmax(190px,2fr)_105px_125px_minmax(150px,1.3fr)_185px] items-center gap-4 px-4 py-2.5 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 text-[11px] font-semibold uppercase text-slate-500">
+        <div>Switch</div>
+        <div>Platform</div>
+        <div>Current Version</div>
+        <div>Latest Official</div>
+        <div class="text-right">Upgrade</div>
+      </div>
+
+      {% if not devices %}
+      <div class="py-8 text-center text-xs text-slate-400">No switches registered.</div>
+      {% else %}
+      <div class="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
+        {% for dev in devices %}
+        <!-- Single switch row with optional integrated OTA progress bar -->
+        <div class="px-4 py-3 space-y-2.5 transition-colors
+                    {% if dev.upgrade and dev.upgrade.active %}bg-uos-blue/[0.04] dark:bg-uos-blue/[0.07] border-l-2 border-l-uos-blue
+                    {% elif dev.upgrade and dev.upgrade.stage == "completed" %}bg-emerald-500/[0.04] dark:bg-emerald-500/[0.07] border-l-2 border-l-emerald-500{% endif %}">
+          <div class="grid grid-cols-1 md:grid-cols-[minmax(190px,2fr)_105px_125px_minmax(150px,1.3fr)_185px] items-center gap-2 md:gap-4">
+            <div class="min-w-0">
+              <a href="/devices/{{ dev.mac }}" class="font-semibold text-slate-900 dark:text-white hover:text-uos-blue">{{ dev.name }}</a>
+              <div class="text-[11px] font-mono text-slate-400 truncate">{{ dev.ip }} · {{ dev.mac }}</div>
+            </div>
+            <div class="font-mono text-slate-600 dark:text-slate-300">{{ dev.spec.platform }}</div>
+            <div class="font-mono font-semibold text-slate-800 dark:text-slate-200">{% if dev.version %}v{{ dev.version }}{% else %}--{% endif %}</div>
+            <div class="font-mono">
+              {% if dev.latest_version %}
+                {% if dev.has_update %}
+                <span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold">v{{ dev.latest_version }} (New)</span>
+                {% else %}
+                <span class="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold">v{{ dev.latest_version }} (Up to date)</span>
+                {% endif %}
+              {% else %}
+                <span class="text-slate-400">Click "Check"</span>
+              {% endif %}
+            </div>
+            <div class="md:text-right">
+              {% if dev.upgrade and dev.upgrade.active %}
+              <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-uos-blue/15 text-uos-blue border border-uos-blue/30">
+                <span class="w-1.5 h-1.5 rounded-full bg-uos-blue animate-pulse"></span>
+                {% if dev.upgrade.stage == "rebooting" %}Rebooting…{% elif dev.upgrade.stage == "queued" %}Queued…{% else %}In progress…{% endif %} {{ dev.upgrade.percent }}%
+              </span>
+              {% elif dev.firmware_url %}
+              <form hx-post="/firmware/upgrade/{{ dev.mac }}" hx-target="#firmware-panel-wrap" hx-swap="innerHTML" class="inline">
+                <input type="hidden" name="url" value="{{ dev.firmware_url }}">
+                <input type="hidden" name="version" value="{{ dev.latest_version }}">
+                <input type="hidden" name="md5" value="{{ dev.firmware_md5 }}">
+                <button type="submit"
+                        hx-confirm="Send firmware upgrade command v{{ dev.latest_version }} to {{ dev.name }}? The switch will reboot."
+                        class="px-3 py-1.5 rounded-lg text-xs font-semibold {% if dev.has_update %}bg-uos-blue hover:bg-uos-blue-hover text-white{% else %}bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-uos-blue hover:text-white{% endif %} transition-colors cursor-pointer">
+                  {% if dev.has_update %}Upgrade to v{{ dev.latest_version }}{% else %}Reinstall v{{ dev.latest_version }}{% endif %}
+                </button>
+              </form>
+              {% else %}
+              <span class="text-slate-400 text-[11px]">Check feed</span>
+              {% endif %}
+            </div>
+          </div>
+
+          {% if dev.upgrade %}
+          <!-- Integrated OTA progress bar inside switch row -->
+          <div class="space-y-1.5 pt-0.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div class="flex items-center gap-2 min-w-0">
+                {% if dev.upgrade.stage == "completed" %}
+                <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+                <span class="font-semibold text-emerald-600 dark:text-emerald-400">{{ dev.upgrade.stage_label }}</span>
+                {% elif dev.upgrade.stage == "rebooting" %}
+                <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0"></span>
+                <span class="font-semibold text-amber-600 dark:text-amber-400">{{ dev.upgrade.stage_label }}</span>
+                {% else %}
+                <span class="w-2 h-2 rounded-full bg-uos-blue animate-pulse shrink-0"></span>
+                <span class="font-semibold text-uos-blue">{{ dev.upgrade.stage_label }}</span>
+                {% endif %}
+                {% if dev.upgrade.old_version and dev.upgrade.target_version %}
+                <span class="font-mono text-slate-400">(v{{ dev.upgrade.old_version }} → v{{ dev.upgrade.target_version }})</span>
+                {% endif %}
+              </div>
+              <div class="font-mono text-slate-500 dark:text-slate-400 shrink-0">
+                <strong class="text-slate-700 dark:text-slate-200">{{ dev.upgrade.percent }}%</strong>
+                {% if dev.upgrade.active %}
+                · {{ dev.upgrade.elapsed_secs }}s / ~{{ dev.upgrade.estimated_secs }}s
+                {% else %}
+                · completed in {{ dev.upgrade.elapsed_secs }}s
+                {% endif %}
+              </div>
+            </div>
+            <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-700
+                          {% if dev.upgrade.stage == "completed" %}bg-emerald-500
+                          {% elif dev.upgrade.stage == "rebooting" %}bg-amber-500
+                          {% else %}bg-uos-blue{% endif %}"
+                   style="width: {{ dev.upgrade.percent }}%"></div>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Two columns: official feed and local upload -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- Official Ubiquiti release feed -->
+    <div class="lg:col-span-7 bg-white dark:bg-uos-dark-surface rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Official Ubiquiti Releases (Flex 2.5G)</h3>
+        {% if last_fw_sync %}
+        <span class="text-[11px] font-mono text-slate-400">Sync {{ last_fw_sync | local_time }}</span>
+        {% endif %}
+      </div>
+      {% if not official_releases %}
+      <div class="p-8 text-center text-xs text-slate-400">
+        Click <strong>Check Ubiquiti Updates</strong> to query the official <code class="font-mono">fw-update.ubnt.com</code> feed.
+      </div>
+      {% else %}
+      <div class="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
+        {% for rel in official_releases %}
+        <div class="p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="font-semibold text-slate-900 dark:text-white">{{ rel.model_name }}</span>
+              <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-[10px]">{{ rel.platform }}</span>
+              <span class="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-mono font-semibold">v{{ rel.version }}</span>
+            </div>
+            <div class="text-[11px] font-mono text-slate-400">
+              {{ rel.file_size | format_bytes }} · MD5: {{ rel.md5 }}
+            </div>
+          </div>
+          <a href="{{ rel.url }}" target="_blank" rel="noopener" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-uos-blue text-xs font-medium text-slate-600 dark:text-slate-300">
+            Download .bin
+          </a>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Local firmware (.bin) upload and push -->
+    <div class="lg:col-span-5 space-y-5">
+      <div class="bg-white dark:bg-uos-dark-surface rounded-xl border border-slate-200/80 dark:border-slate-800 p-5 space-y-4">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Upload Local Firmware (.bin)</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Served locally to switches at <code class="font-mono text-uos-blue">/dl/firmware/&lt;file&gt;</code> without requiring internet access on the switch.
+          </p>
+        </div>
+
+        <form method="POST" action="/firmware/upload" enctype="multipart/form-data" class="space-y-3">
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Platform</label>
+              <select name="platform" class="w-full px-2.5 py-2 rounded-lg text-xs font-mono bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700">
+                <option value="USWED35">USWED35 (Flex 2.5G 5)</option>
+                <option value="USWED36">USWED36 (Flex 2.5G 8)</option>
+                <option value="USWED37">USWED37 (Flex 2.5G 8 PoE)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Version</label>
+              <input type="text" name="version" required placeholder="e.g. 2.1.9.1000"
+                     class="w-full px-2.5 py-2 rounded-lg text-xs font-mono bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700">
+            </div>
+          </div>
+          <div>
+            <input type="file" name="file" accept=".bin" required
+                   class="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-uos-blue/10 file:text-uos-blue hover:file:bg-uos-blue/20">
+          </div>
+          <button type="submit" class="w-full py-2 px-4 rounded-lg text-xs font-semibold bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 text-white cursor-pointer">
+            Upload &amp; Register Local Image
+          </button>
+        </form>
+
+        {% if local_releases %}
+        <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+          <div class="text-xs font-semibold text-slate-700 dark:text-slate-300">Ready Local Images</div>
+          {% for rel in local_releases %}
+          <div class="p-3 rounded-lg bg-slate-50 dark:bg-uos-dark border border-slate-200 dark:border-slate-800 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-mono font-semibold text-slate-800 dark:text-slate-200">{{ rel.filename }}</span>
+              <span class="font-mono text-[10px] text-slate-400">{{ rel.platform }} · v{{ rel.version }} ({{ rel.file_size | format_bytes }})</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              {% if devices %}
+              <form hx-post="/firmware/upgrade-local" hx-target="#firmware-panel-wrap" hx-swap="innerHTML" class="flex items-center gap-1.5 flex-1">
+                <input type="hidden" name="filename" value="{{ rel.filename }}">
+                <select name="mac" class="flex-1 px-2 py-1 rounded text-[11px] bg-white dark:bg-uos-dark-surface border border-slate-300 dark:border-slate-700">
+                  {% for dev in devices %}
+                  {% if dev.spec.platform == rel.platform %}
+                  <option value="{{ dev.mac }}">{{ dev.name }} ({{ dev.spec.platform }})</option>
+                  {% endif %}
+                  {% endfor %}
+                </select>
+                <button type="submit"
+                        hx-confirm="Push local firmware {{ rel.filename }} (v{{ rel.version }}) to the selected switch? The switch will reboot."
+                        class="px-2.5 py-1 rounded bg-uos-blue text-white text-[11px] font-semibold cursor-pointer">Push</button>
+              </form>
+              {% endif %}
+              <button type="button"
+                      hx-post="/firmware/local/{{ rel.filename }}/delete"
+                      hx-target="#firmware-panel-wrap"
+                      hx-swap="innerHTML"
+                      class="text-[11px] text-red-500 hover:underline cursor-pointer">Delete</button>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>

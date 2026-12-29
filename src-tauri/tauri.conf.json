@@ -1,0 +1,57 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "switchlite",
+  "version": "2.4.7",
+  "identifier": "it.switchlite.controller",
+  "build": {
+    "frontendDist": "./frontend-dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "SwitchLite — Lightweight Switch Controller",
+        "width": 1380,
+        "height": 880,
+        "minWidth": 1024,
+        "minHeight": 680,
+        "resizable": true,
+        "center": true,
+        "visible": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Utility",
+    "shortDescription": "SwitchLite — Independent lightweight controller compatible with Flex 2.5G switches",
+    "longDescription": "SwitchLite is an independent, lightweight native controller (Rust + Tauri v2 + SQLite) compatible with Ubiquiti UniFi Flex 2.5G switches for 802.1Q VLANs, STP/Loop Protection, OTA firmware management, and local network topology. Not affiliated with Ubiquiti Inc.",
+    "license": "Apache-2.0",
+    "copyright": "Copyright 2026 Francesco (sisco70)",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "linux": {
+      "deb": {
+        "depends": [],
+        "files": {
+          "/usr/share/doc/switchlite/LICENSE": "../LICENSE",
+          "/usr/share/doc/switchlite/NOTICE": "../NOTICE",
+          "/usr/share/doc/switchlite/THIRD_PARTY_LICENSES.md": "../THIRD_PARTY_LICENSES.md"
+        }
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "15.0"
+    }
+  }
+}

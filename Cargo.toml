@@ -1,0 +1,27 @@
+# SwitchLite Rust workspace (shared core + Tauri v2 desktop app + headless CLI)
+[workspace]
+resolver = "2"
+members = [
+    "crates/switchlite-core",
+    "src-cli",
+    "src-tauri",
+]
+
+[workspace.package]
+version = "2.4.7"
+edition = "2024"
+license = "Apache-2.0"
+authors = ["Francesco (sisco70)"]
+repository = "https://github.com/sisco70/switchlite"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+opt-level = "s"

@@ -1,0 +1,117 @@
+{% extends "layouts/base.html" %}
+{% block content %}
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
+     x-data="{
+       editing: false,
+       vlanId: '',
+       name: '',
+       subnet: '',
+       color: '#006FFF',
+       description: '',
+       presets: ['#006FFF', '#00C48C', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#06B6D4'],
+       selectVLAN(d) {
+         this.editing = true;
+         this.vlanId = d.vlanId || '';
+         this.name = d.name || '';
+         this.subnet = d.subnet || '';
+         this.color = d.color || '#006FFF';
+         this.description = d.description || '';
+         this.$nextTick(() => this.$refs.nameInput && this.$refs.nameInput.focus());
+       },
+       resetForm() {
+         this.editing = false;
+         this.vlanId = '';
+         this.name = '';
+         this.subnet = '';
+         this.color = '#006FFF';
+         this.description = '';
+       }
+     }">
+  <!-- Configured VLANs list -->
+  <div id="vlan-list-wrap" class="lg:col-span-8">
+    {% include "partials/vlan_list.html" %}
+  </div>
+
+  <!-- Create and edit VLAN form -->
+  <div class="lg:col-span-4 bg-white dark:bg-uos-dark-surface rounded-xl border border-slate-200/80 dark:border-slate-800 p-5"
+       :class="editing ? 'ring-2 ring-uos-blue/40 border-uos-blue/50' : ''">
+    <div class="flex items-center justify-between gap-2 mb-1">
+      <h2 class="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+        <span x-text="editing ? ('Edit VLAN ' + vlanId) : 'New VLAN'">New VLAN</span>
+        <span x-show="editing" x-cloak
+              class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-uos-blue/10 text-uos-blue">Edit</span>
+      </h2>
+      <button type="button" x-show="editing" x-cloak @click="resetForm()"
+              class="text-xs font-medium text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer">
+        Cancel
+      </button>
+    </div>
+    <p class="text-xs text-slate-500 dark:text-slate-400 mb-4"
+       x-text="editing ? 'Update the selected VLAN parameters and click Save.' : 'Click a VLAN in the list to edit it or create a new 802.1Q network.'">
+      Click a VLAN in the list to edit it or create a new 802.1Q network.
+    </p>
+
+    <form hx-post="/networks"
+          hx-target="#vlan-list-wrap"
+          hx-swap="innerHTML"
+          x-init="$el.addEventListener('htmx:after:request', (e) => { if (e.detail?.ctx?.response?.headers?.get('X-VLAN-Saved') === '1') resetForm(); })"
+          class="space-y-3.5">
+      <input type="hidden" name="editing" :value="editing ? '1' : '0'">
+      <div class="grid grid-cols-3 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">VLAN ID</label>
+          <input type="number" name="vlan_id" min="1" max="4094" required placeholder="20"
+                 x-model="vlanId" :readonly="editing"
+                 :class="editing ? 'opacity-70 cursor-not-allowed' : ''"
+                 class="w-full px-3 py-2 rounded-lg text-xs font-mono bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-uos-blue focus:outline-none">
+        </div>
+        <div class="col-span-2">
+          <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Network Name</label>
+          <input type="text" name="name" required placeholder="e.g. Guest, WAN2-ISP"
+                 x-model="name" x-ref="nameInput"
+                 class="w-full px-3 py-2 rounded-lg text-xs bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-uos-blue focus:outline-none">
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Subnet CIDR (informational)</label>
+        <input type="text" name="subnet" placeholder="192.168.4.0/24"
+               x-model="subnet"
+               class="w-full px-3 py-2 rounded-lg text-xs font-mono bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-uos-blue focus:outline-none">
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">Label Color</label>
+        <input type="hidden" name="color" :value="color">
+        <div class="flex items-center gap-2">
+          <template x-for="c in presets" :key="c">
+            <button type="button" @click="color = c"
+                    :style="'background-color:' + c"
+                    :class="color.toLowerCase() === c.toLowerCase() ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-uos-dark-surface scale-110' : ''"
+                    class="w-6 h-6 rounded-full transition-transform cursor-pointer"></button>
+          </template>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Description</label>
+        <input type="text" name="description" placeholder="Optional"
+               x-model="description"
+               class="w-full px-3 py-2 rounded-lg text-xs bg-slate-50 dark:bg-uos-dark border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-uos-blue focus:outline-none">
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button type="submit"
+                class="flex-1 py-2 px-4 rounded-lg text-xs font-semibold bg-uos-blue hover:bg-uos-blue-hover text-white shadow-sm shadow-uos-blue/25 cursor-pointer"
+                x-text="editing ? ('Update VLAN ' + vlanId) : 'Create VLAN'">
+          Create VLAN
+        </button>
+        <button type="button" x-show="editing" x-cloak @click="resetForm()"
+                class="py-2 px-3 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+          New
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,55 @@
+<!-- Configured VLAN list with edit and delete actions -->
+<div class="bg-white dark:bg-uos-dark-surface rounded-xl border border-slate-200/80 dark:border-slate-800 overflow-hidden">
+  <div class="px-4 py-3 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+    <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Configured Networks &amp; VLANs ({{ vlans | length }})</h2>
+    <span class="text-[11px] text-slate-400">Click a row to edit</span>
+  </div>
+  <div class="divide-y divide-slate-100 dark:divide-slate-800/80">
+    {% for v in vlans %}
+    <div @click="selectVLAN($el.dataset)"
+         data-vlan-id="{{ v.vlan_id }}"
+         data-name="{{ v.name }}"
+         data-subnet="{{ v.subnet }}"
+         data-color="{{ v.color }}"
+         data-description="{{ v.description }}"
+         :class="editing && String(vlanId) === '{{ v.vlan_id }}' ? 'bg-uos-blue/8 dark:bg-uos-blue/15 ring-1 ring-inset ring-uos-blue/40' : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/30'"
+         class="px-4 py-3.5 flex items-center justify-between gap-4 transition-colors cursor-pointer">
+      <div class="flex items-center gap-3 min-w-0">
+        <span class="w-3.5 h-3.5 rounded-full shrink-0 shadow-sm" style="background-color: {{ v.color }}"></span>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-semibold text-slate-900 dark:text-white">{{ v.name }}</span>
+            <span class="px-2 py-0.5 rounded font-mono text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">VLAN {{ v.vlan_id }}</span>
+            {% if v.is_default %}
+            <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-uos-blue/10 text-uos-blue">Default</span>
+            {% endif %}
+          </div>
+          <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            {% if v.subnet %}<span class="font-mono">{{ v.subnet }}</span>{% endif %}
+            {% if v.description %} {% if v.subnet %}·{% endif %} {{ v.description }}{% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1 shrink-0">
+        <button type="button"
+                @click.stop="selectVLAN($el.closest('[data-vlan-id]').dataset)"
+                class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-uos-blue hover:bg-uos-blue/10 cursor-pointer">
+          Edit
+        </button>
+        {% if not v.is_default %}
+        <button type="button"
+                @click.stop="if (editing && String(vlanId) === '{{ v.vlan_id }}') resetForm()"
+                hx-post="/networks/{{ v.vlan_id }}/delete"
+                hx-confirm="Delete VLAN {{ v.vlan_id }} ({{ v.name }})? Assigned ports will revert to VLAN 1."
+                hx-target="#vlan-list-wrap"
+                hx-swap="innerHTML"
+                class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 cursor-pointer">
+          Delete
+        </button>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>

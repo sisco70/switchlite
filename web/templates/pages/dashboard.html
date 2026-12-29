@@ -1,0 +1,10 @@
+{% extends "layouts/base.html" %}
+{% block content %}
+<!-- Dashboard container with 4s HTMX polling -->
+<div id="dashboard-live"
+     hx-get="/partials/dashboard"
+     hx-trigger="every 4s"
+     hx-swap="innerMorph">
+  {% include "partials/dashboard_live.html" %}
+</div>
+{% endblock %}
