@@ -8,7 +8,7 @@ BUILD_TIME   := $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 UNAME_S      := $(shell uname -s)
 UNAME_M      := $(shell uname -m)
 TAILWIND_BIN := ./tools/tailwindcss
-TW_VERSION   := v4.2.1
+TW_VERSION   := v4.3.5
 
 export PATH := $(HOME)/.cargo/bin:$(PATH)
 export SWITCHLITE_BUILD_TIME := $(BUILD_TIME)
@@ -93,23 +93,30 @@ build: css ## Build release desktop app (Tauri v2) and headless CLI binary
 build-cli: css ## Build only the headless CLI binary (no GTK/WebKitGTK)
 	cargo build --release --bin $(CLI_NAME)
 
-deb: css ## Build Linux .deb package (auto-cleans old bundles & staging dirs)
+deb: css ## Build Linux .deb package into dist/ (auto-cleans old bundles & staging dirs)
 	cargo clean --release -p $(APP_NAME) -p switchlite-core -p $(CLI_NAME) 2>/dev/null || true
-	rm -rf ./target/release/bundle/deb
+	rm -rf ./target/release/bundle/deb ./dist/*.deb
 	cd src-tauri && cargo tauri build --bundles deb
-	find ./target/release/bundle/deb -mindepth 1 -maxdepth 1 -type d -exec rm -rf {} +
-	@ls -lh ./target/release/bundle/deb/*.deb
+	mkdir -p ./dist
+	mv ./target/release/bundle/deb/*.deb ./dist/
+	rm -rf ./target/release/bundle/deb
+	@ls -lh ./dist/*.deb
 
-bundle: css ## Build native installable packages (.deb/.AppImage or .app/.dmg)
+bundle: css ## Build native installable packages into dist/ (.deb/.AppImage or .app/.dmg)
 	cargo clean --release -p $(APP_NAME) -p switchlite-core -p $(CLI_NAME) 2>/dev/null || true
+	mkdir -p ./dist
 ifeq ($(UNAME_S),Darwin)
-	rm -rf ./target/release/bundle/macos ./target/release/bundle/dmg
+	rm -rf ./target/release/bundle/macos ./target/release/bundle/dmg ./dist/*.dmg
 	cd src-tauri && cargo tauri build --bundles app,dmg
+	mv ./target/release/bundle/dmg/*.dmg ./dist/
 else
-	rm -rf ./target/release/bundle/deb ./target/release/bundle/appimage
+	rm -rf ./target/release/bundle/deb ./target/release/bundle/appimage ./dist/*.deb ./dist/*.AppImage
 	cd src-tauri && cargo tauri build --bundles deb,appimage
-	find ./target/release/bundle/deb -mindepth 1 -maxdepth 1 -type d -exec rm -rf {} +
+	mv ./target/release/bundle/deb/*.deb ./dist/
+	mv ./target/release/bundle/appimage/*.AppImage ./dist/
+	rm -rf ./target/release/bundle/deb ./target/release/bundle/appimage
 endif
+	@ls -lh ./dist/
 
 install: build ## Install SwitchLite locally (~/bin on Linux, /Applications on macOS)
 ifeq ($(UNAME_S),Darwin)
@@ -134,6 +141,6 @@ ifeq ($(UNAME_S),Linux)
 	@pkg-config --modversion gtk+-3.0 webkit2gtk-4.1 ayatana-appindicator3-0.1 librsvg-2.0
 endif
 
-clean: ## Remove build artifacts and compiled CSS
+clean: ## Remove build artifacts, dist/, and compiled CSS
 	cargo clean
-	rm -f ./web/static/css/app.css
+	rm -rf ./dist ./web/static/css/app.css

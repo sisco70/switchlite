@@ -127,7 +127,7 @@ make install       # Install locally into ~/bin (Linux) or /Applications (macOS)
 ### Installing the generated `.deb` package *(Debian / Ubuntu)*
 
 ```shell
-sudo apt install ./target/release/bundle/deb/switchlite_*_amd64.deb
+sudo apt install ./dist/switchlite_*_amd64.deb
 ```
 
 ### Default Database Locations

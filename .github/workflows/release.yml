@@ -53,7 +53,7 @@ jobs:
           make deb
           make build-cli
           mkdir -p release-assets
-          cp target/release/bundle/deb/*.deb release-assets/
+          cp dist/*.deb release-assets/
           tar -czf "release-assets/switchlite-cli_${VERSION}_linux_amd64.tar.gz" \
             -C target/release switchlite-cli \
             -C "$GITHUB_WORKSPACE" LICENSE NOTICE THIRD_PARTY_LICENSES.md
