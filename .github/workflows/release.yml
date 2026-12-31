@@ -18,7 +18,7 @@ jobs:
     name: Test & Build Linux (.deb + CLI)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -58,7 +58,7 @@ jobs:
             -C target/release switchlite-cli \
             -C "$GITHUB_WORKSPACE" LICENSE NOTICE THIRD_PARTY_LICENSES.md
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-assets
           path: release-assets/*
@@ -67,7 +67,7 @@ jobs:
     name: Build macOS (.dmg + CLI)
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -97,7 +97,7 @@ jobs:
             -C target/release switchlite-cli \
             -C "$GITHUB_WORKSPACE" LICENSE NOTICE THIRD_PARTY_LICENSES.md
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos-assets
           path: release-assets/*
@@ -107,9 +107,9 @@ jobs:
     needs: [build-linux, build-macos]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
@@ -121,7 +121,7 @@ jobs:
           cat SHA256SUMS
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
           generate_release_notes: true

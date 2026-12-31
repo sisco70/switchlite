@@ -3479,7 +3479,7 @@ dependencies = [
 
 [[package]]
 name = "switchlite"
-version = "2.4.8"
+version = "2.4.9"
 dependencies = [
  "axum",
  "serde_json",
@@ -3493,7 +3493,7 @@ dependencies = [
 
 [[package]]
 name = "switchlite-cli"
-version = "2.4.8"
+version = "2.4.9"
 dependencies = [
  "anyhow",
  "axum",
@@ -3505,7 +3505,7 @@ dependencies = [
 
 [[package]]
 name = "switchlite-core"
-version = "2.4.8"
+version = "2.4.9"
 dependencies = [
  "aes",
  "aes-gcm",
